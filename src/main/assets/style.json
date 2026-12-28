@@ -39,6 +39,13 @@
         "type": "FeatureCollection",
         "features": []
       }
+    },
+    "overview": {
+      "type": "geojson",
+      "data": {
+        "type": "FeatureCollection",
+        "features": []
+      }
     }
   },
   "layers": [
@@ -47,6 +54,36 @@
       "type": "background",
       "paint": {
         "background-color": "#f2f4f1"
+      }
+    },
+    {
+      "id": "coast",
+      "source": "overview",
+      "type": "line",
+      "maxzoom": 22,
+      "filter": [
+        "==",
+        "kind",
+        1
+      ],
+      "paint": {
+        "line-width": 1,
+        "line-color": "#91bfcc"
+      }
+    },
+    {
+      "id": "arteries",
+      "source": "overview",
+      "type": "line",
+      "maxzoom": 11,
+      "filter": [
+        "==",
+        "kind",
+        0
+      ],
+      "paint": {
+        "line-width": 0.7,
+        "line-color": "#b9afa0"
       }
     },
     {
@@ -247,7 +284,7 @@
         "text-halo-width": 1.6
       },
       "source-layer": "place",
-      "minzoom": 9,
+      "minzoom": 6,
       "layout": {
         "symbol-placement": "point",
         "text-field": [

@@ -2,36 +2,46 @@ package tw.ride;
 
 import static org.junit.Assert.*;
 
-import java.io.File;
-import java.nio.file.Files;
+import java.io.*;
 import org.junit.Test;
 import org.maplibre.geojson.Point;
 
 public class NetworkTest {
   @Test
-  public void oneWay() throws Exception {
-    Network g =
-        new Network("[[[25,121],[25,121.01],[25.005,121.005]],[[4,1,'',[0,1]],[1,1,'',[0,2,1]]]]");
-    assertNull(g.solve(1, 0, 0));
-    assertEquals(0, g.solve(0, 1, 0).totals[4], 0);
-    assertTrue(g.solve(0, 1, 2).totals[4] > 0);
-    assertEquals(-1, g.snap(Point.fromLngLat(0, 0)));
-  }
-
-  @Test
-  public void cityRoutes() throws Exception {
-    for (int i = 0; i < 6; i++) {
-      Network n =
-          new Network(
-              new String(
-                  Files.readAllBytes(new File("src/main/assets/city" + i + ".js").toPath())));
-      assertTrue(n.roads.size() > 100);
-      if (i == 0) {
-        int a = n.snap(Point.fromLngLat(121.51, 25.04)),
-            b = n.snap(Point.fromLngLat(121.53, 25.05));
-        double[] high = {0, 57, 1082};
-        for (int j = 0; j < 3; j++) assertEquals(high[j], n.solve(a, b, j).totals[4], 1);
+  public void nationalCoverage() throws Exception {
+    File cache = new File("build/test-road-network");
+    cache.delete();
+    Network n = new Network(new FileInputStream("src/main/assets/taiwan.pack"), cache);
+    assertTrue(n.count > 4000000);
+    for (double[] pair :
+        new double[][] {
+          {121.517, 25.047, 120.3, 22.63},
+          {121.61, 23.98, 121.15, 22.755},
+          {121.517, 25.047, 121.61, 23.98},
+          {120.3, 22.63, 121.15, 22.755},
+          {121.51, 25.04, 121.53, 25.05}
+        }) {
+      int a = n.snap(Point.fromLngLat(pair[0], pair[1])),
+          b = n.snap(Point.fromLngLat(pair[2], pair[3]));
+      double last = Double.MAX_VALUE;
+      for (int mode = 0; mode < 3; mode++) {
+        Network.Ride r = n.solve(a, b, mode);
+        assertNotNull(r);
+        assertTrue(r.distance > 3000);
+        assertEquals(r.distance, java.util.Arrays.stream(r.totals).sum(), 0.1);
+        if (mode == 2) assertTrue(r.distance <= last + 1);
+        last = r.distance;
       }
     }
+    for (double[] p :
+        new double[][] {
+          {119.566, 23.566},
+          {118.318, 24.432},
+          {119.95, 26.16},
+          {121.470283, 22.675331},
+          {121.51, 22.055},
+          {120.37, 22.34}
+        }) assertTrue(n.snap(Point.fromLngLat(p[0], p[1])) >= 0);
+    assertTrue(n.roads(121.51, 25.04, 121.53, 25.05, 14).length() > 500);
   }
 }

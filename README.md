@@ -2,15 +2,15 @@
 
 Native Android 8+ cycling planner with MapLibre and Android language resources. English is the fallback. Traditional Chinese is available through Android app languages on Android 13+.
 
-Select a city, then tap two roads. Switch between Low stress, Balanced and Shortest. Use the arrows to undo or reverse. Tap the stress legend for a breakdown. Open the top-right menu for layers, hazard pins and online directions. The offline road network and routing run on the device. Online directions send coordinates to the public OSRM bike service. The background uses [OpenFreeMap](https://openfreemap.org/) vector tiles with [OpenMapTiles](https://openmaptiles.org/) data. Online map requests disclose the visible area.
+Zoom in and tap a road. Use the Taiwan menu to move to another area without losing your start point. Tap a second road to calculate the route. Switch between Low stress, Balanced and Shortest. Use the arrows to undo or reverse. Tap the stress legend for a breakdown. Open the top-right menu for layers, hazard pins and online directions. The offline road network and routing run on the device. Online directions send coordinates to the public OSRM bike service. The background uses [OpenFreeMap](https://openfreemap.org/) vector tiles with [OpenMapTiles](https://openmaptiles.org/) data. Online map requests disclose the visible area.
 
-The six city extracts cover parts of Taipei, Taichung, Tainan, Kaohsiung, Hualien and Taitung. No intercity routing. Points snap to the closest stored vertex within 180 m. Check both endpoints. Missing roads and disconnected paths can affect the result.
+One offline graph covers Taiwan, including intercity roads and offshore islands. The overview shows coastlines and principal roads. Zoom to level 11 for stress colours and 12 for local streets. Ferry links are excluded. Allow 100 MB for the extracted routing cache. Ride time assumes 15 km/h without breaks or elevation adjustments. Points snap to the closest stored vertex within 180 m. Check both endpoints. Missing roads and disconnected paths can affect the result.
 
 ## Estimates
 
 Green represents cycleways and paths explicitly tagged for cycling. Blue represents local roads. Orange represents secondary or tertiary roads, speeds of at least 40 km/h or three lanes. Red represents primary roads, speeds of at least 60 km/h or four lanes. Missing speed or lane tags fall back to road class. These estimates do not measure actual traffic, scooters, junctions, barriers, temporary restrictions or safety. The graph handles common one-way tags but lacks turn restrictions. Personal hazard pins do not change routes.
 
-Dijkstra minimises metres multiplied by the following factors in green, blue, orange and red order.
+A* minimises metres multiplied by the following factors in green, blue, orange and red order.
 
 - Low stress uses 1, 1.25, 5, 18.
 - Balanced uses 1, 1.1, 1.7, 3.
@@ -22,7 +22,7 @@ Use JDK 17 and Android SDK 35. Run `./gradlew testDebugUnitTest` and `./gradlew 
 
 ## Data
 
-Road extracts and derived databases © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The city files contain the derived databases. To refresh, create an empty directory, run `python3 scripts/download.py DIRECTORY` and then `python3 scripts/pack.py DIRECTORY`. Check each download before release. Taipei station locations come from [Taipei YouBike](https://tcgbusfs.blob.core.windows.net/dotapp/youbike/v2/youbike_immediate.json).
+Road extracts and derived databases © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The national database uses the [Geofabrik Taiwan extract](https://download.geofabrik.de/asia/taiwan.html) dated 2026-12-27. To refresh, install osmium, numpy, scipy and shapely. Run both scripts with the downloaded PBF path as the argument, then update the dated cache filename in Main.java. The pack excludes some access classes and components smaller than 30 nodes. Tracks can be unpaved. Taipei station locations come from [Taipei YouBike](https://tcgbusfs.blob.core.windows.net/dotapp/youbike/v2/youbike_immediate.json).
 
 ## In-app updates
 

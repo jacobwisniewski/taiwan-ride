@@ -6,7 +6,19 @@
     <item>高雄</item>
     <item>花蓮</item>
     <item>台東</item>
+    <item>新竹</item>
+    <item>宜蘭</item>
+    <item>嘉義</item>
+    <item>墾丁</item>
+    <item>澎湖</item>
+    <item>金門</item>
+    <item>馬祖</item>
+    <item>綠島</item>
+    <item>蘭嶼</item>
+    <item>小琉球</item>
+    <item>全台灣</item>
   </string-array>
+  <string name="taiwan">台灣</string>
   <string-array name="profiles">
     <item>低壓力</item>
     <item>平衡</item>
@@ -28,7 +40,7 @@
   <string name="start">點選道路設定起點</string>
   <string name="finish">點選目的地</string>
   <string name="loading">載入中…</string>
-  <string name="outside">請選擇市區路網內的道路</string>
+  <string name="outside">請放大地圖並點選道路</string>
   <string name="failed">無法規劃路線，請選擇其他地點。</string>
   <string name="undo">復原</string>
   <string name="reverse">反向</string>
@@ -61,4 +73,7 @@
   <string name="permission">請在 Android 設定中允許 Taiwan Ride 安裝更新，再返回應用程式。</string>
   <string name="settings">開啟設定</string>
   <string name="install">安裝更新</string>
+  <string name="long_summary">%1$.1f 公里 · %2$d時%3$02d分</string>
+  <string name="routing">規劃路線中…</string>
+  <string name="retry">重新載入路網</string>
 </resources>

@@ -6,7 +6,19 @@
     <item>Kaohsiung</item>
     <item>Hualien</item>
     <item>Taitung</item>
+    <item>Hsinchu</item>
+    <item>Yilan</item>
+    <item>Chiayi</item>
+    <item>Kenting</item>
+    <item>Penghu</item>
+    <item>Kinmen</item>
+    <item>Matsu</item>
+    <item>Green Island</item>
+    <item>Orchid Island</item>
+    <item>Xiaoliuqiu</item>
+    <item>All Taiwan</item>
   </string-array>
+  <string name="taiwan">Taiwan</string>
   <string-array name="profiles">
     <item>Low stress</item>
     <item>Balanced</item>
@@ -28,7 +40,7 @@
   <string name="start">Tap a road to start</string>
   <string name="finish">Tap your destination</string>
   <string name="loading">Loading…</string>
-  <string name="outside">Choose a road inside the city map</string>
+  <string name="outside">Zoom in and tap a mapped road</string>
   <string name="failed">No route found. Try another point.</string>
   <string name="undo">Undo</string>
   <string name="reverse">Reverse</string>
@@ -61,4 +73,7 @@
   <string name="permission">Allow Taiwan Ride to install updates in Android settings. Then return to the app.</string>
   <string name="settings">Open settings</string>
   <string name="install">Install update</string>
+  <string name="long_summary">%1$.1f km · %2$dh %3$02dm</string>
+  <string name="routing">Planning route…</string>
+  <string name="retry">Retry loading roads</string>
 </resources>

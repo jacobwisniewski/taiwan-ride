@@ -47,9 +47,20 @@ public class Main extends Activity {
     {22.995, 120.21},
     {22.63, 120.3},
     {23.98, 121.61},
-    {22.755, 121.15}
+    {22.755, 121.15},
+    {24.804, 120.97},
+    {24.754, 121.75},
+    {23.48, 120.45},
+    {21.945, 120.797},
+    {23.566, 119.566},
+    {24.432, 118.318},
+    {26.16, 119.95},
+    {22.675331, 121.470283},
+    {22.075567, 121.507007},
+    {22.345494, 120.372820},
+    {23.65, 120.98}
   };
-  int city, mode, epoch, request;
+  int mode, epoch, request;
   boolean roads = true, base = true, bikes, mark, online;
   final List<Point> pins = new ArrayList<>(), hazards = new ArrayList<>();
   final List<Feature> stations = new ArrayList<>();
@@ -135,7 +146,7 @@ public class Main extends Activity {
     super.onCreate(state);
     restore = state;
     MapLibre.getInstance(this);
-    city = getPreferences(0).getInt("city", 0);
+
     try {
       JSONArray a = new JSONArray(getPreferences(0).getString("hazards", "[]"));
       for (int i = 0; i < a.length(); i++) hazards.add(Point.fromJson(a.getString(i)));
@@ -162,12 +173,11 @@ public class Main extends Activity {
             "",
             v ->
                 new AlertDialog.Builder(this)
-                    .setSingleChoiceItems(
+                    .setItems(
                         array(R.array.cities),
-                        city,
                         (d, i) -> {
                           d.dismiss();
-                          load(i);
+                          jump(i);
                         })
                     .show());
     floating(root, cityButton, Gravity.TOP | Gravity.START, -2, dp(48));
@@ -208,7 +218,8 @@ public class Main extends Activity {
                         tap(Point.fromLngLat(p.getLongitude(), p.getLatitude()));
                         return true;
                       });
-                  load(city);
+                  map.addOnCameraIdleListener(this::drawRoads);
+                  load();
                 });
           } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -244,23 +255,50 @@ public class Main extends Activity {
     return new LatLng(p.latitude(), p.longitude());
   }
 
-  void load(int i) {
-    city = i;
+  volatile int frame;
+  final ExecutorService drawing = Executors.newSingleThreadExecutor();
+
+  void drawRoads() {
+    int token = ++frame;
+    if (net == null) return;
+    double zoom = map.getCameraPosition().zoom;
+    if (zoom < 11) {
+      source("roads", Collections.emptyList());
+      return;
+    }
+    LatLngBounds b = map.getProjection().getVisibleRegion().latLngBounds;
+    double w = b.longitudeWest, e = b.longitudeEast, n = b.latitudeNorth, s = b.latitudeSouth;
+    drawing.execute(
+        () -> {
+          if (frame != token) return;
+          String json = net.roads(w, s, e, n, zoom);
+          runOnUiThread(
+              () -> {
+                if (frame == token) ((GeoJsonSource) style.getSource("roads")).setGeoJson(json);
+              });
+        });
+  }
+
+  void jump(int i) {
+    map.moveCamera(
+        CameraUpdateFactory.newLatLngZoom(
+            new LatLng(centers[i][0], centers[i][1]), i == centers.length - 1 ? 6.6 : 14));
+  }
+
+  void load() {
     int id = ++epoch;
-    getPreferences(0).edit().putInt("city", i).apply();
-    cityButton.setText("  " + array(R.array.cities)[city] + "   ▾  ");
-    net = null;
-    online = false;
-    bikes = false;
-    source("roads", Collections.emptyList());
+    cityButton.setText("  " + getString(R.string.taiwan) + "   ▾  ");
     reset();
-    map.moveCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(centers[i][0], centers[i][1]), 14));
+    jump(centers.length - 1);
     worker.execute(
         () -> {
           try {
-            Network n = new Network(asset("city" + i + ".js"));
+            Network n =
+                new Network(
+                    getAssets().open("taiwan.pack"), new File(getCacheDir(), "taiwan-261227.bin"));
+            String overview = asset("overview.json");
             List<Feature> list = new ArrayList<>();
-            if (i == 0) {
+            {
               String raw = asset("stations.js");
               JSONArray a =
                   new JSONArray(raw.substring(raw.indexOf('['), raw.lastIndexOf(']') + 1));
@@ -277,7 +315,8 @@ public class Main extends Activity {
                   net = n;
                   stations.clear();
                   stations.addAll(list);
-                  source("roads", n.roads);
+                  ((GeoJsonSource) style.getSource("overview")).setGeoJson(overview);
+                  drawRoads();
                   if (restore != null) {
                     mode = restore.getInt("profile");
                     online = restore.getBoolean("remote");
@@ -295,7 +334,11 @@ public class Main extends Activity {
             android.util.Log.e("Ride", "load", e);
             runOnUiThread(
                 () -> {
-                  if (id == epoch) toast(R.string.failed);
+                  if (id == epoch) {
+                    toast(R.string.failed);
+                    sheet.removeAllViews();
+                    sheet.addView(button(getString(R.string.retry), v -> load()));
+                  }
                 });
           }
         });
@@ -347,7 +390,7 @@ public class Main extends Activity {
         toast(R.string.outside);
         return;
       }
-      p = net.points.get(id);
+      p = net.point(id);
     }
     if (pins.size() == 2) reset();
     if (pins.contains(p)) return;
@@ -405,7 +448,7 @@ public class Main extends Activity {
                             bounds.include(coord(p));
                         map.easeCamera(
                             CameraUpdateFactory.newLatLngBounds(
-                                bounds.build(), dp(38), dp(42), dp(38), dp(74)),
+                                bounds.build(), dp(40), dp(96), dp(40), dp(138)),
                             350);
                       });
               });
@@ -488,7 +531,7 @@ public class Main extends Activity {
             base = !base;
           }
           if (id == R.string.bikes) {
-            if (city != 0) load(0);
+            if (!bikes) jump(0);
             bikes = !bikes;
           }
           if (id == R.string.hazard) mark = !mark;
@@ -512,6 +555,13 @@ public class Main extends Activity {
     menu.show();
   }
 
+  String summary(Network.Ride r) {
+    int minutes = (int) Math.ceil(r.minutes);
+    return minutes < 60
+        ? getString(R.string.summary, r.distance / 1000, minutes)
+        : getString(R.string.long_summary, r.distance / 1000, minutes / 60, minutes % 60);
+  }
+
   void render() {
     List<Feature> dots = new ArrayList<>(), flags = new ArrayList<>();
     for (Point p : pins) {
@@ -527,6 +577,7 @@ public class Main extends Activity {
     for (Layer layer : style.getLayers())
       if (layer.getId().startsWith("base-"))
         layer.setProperties(visibility(base ? "visible" : "none"));
+    style.getLayer("arteries").setProperties(visibility(roads ? "visible" : "none"));
     style
         .getLayer("network")
         .setProperties(
@@ -536,11 +587,13 @@ public class Main extends Activity {
     sheet.addView(title, -1, dp(48));
     String heading =
         ride != null
-            ? getString(R.string.summary, ride.distance / 1000, (int) Math.ceil(ride.minutes))
+            ? summary(ride)
             : getString(
-                net == null || pins.size() == 2
-                    ? R.string.loading
-                    : pins.isEmpty() ? R.string.start : R.string.finish);
+                pins.size() == 2
+                    ? R.string.routing
+                    : net == null
+                        ? R.string.loading
+                        : pins.isEmpty() ? R.string.start : R.string.finish);
     TextView label = text(mark ? getString(R.string.mark) : heading, 17, ink);
     label.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
     label.setPadding(dp(6), 0, 0, 0);
@@ -705,6 +758,8 @@ public class Main extends Activity {
     epoch++;
     request++;
     updates.close();
+    ++frame;
+    drawing.shutdownNow();
     worker.shutdownNow();
     view.onDestroy();
     super.onDestroy();

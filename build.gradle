@@ -2,6 +2,7 @@ plugins { id 'com.android.application' version '8.9.2' }
 android {
  namespace 'tw.ride'
  compileSdk 35
+ androidResources { noCompress += "pack" }
  def buildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger()
  if (System.getenv('SIGN_PATH')) {
    signingConfigs {
