@@ -1,24 +1,4 @@
 <resources>
-  <string-array name="cities">
-    <item>台北</item>
-    <item>台中</item>
-    <item>台南</item>
-    <item>高雄</item>
-    <item>花蓮</item>
-    <item>台東</item>
-    <item>新竹</item>
-    <item>宜蘭</item>
-    <item>嘉義</item>
-    <item>墾丁</item>
-    <item>澎湖</item>
-    <item>金門</item>
-    <item>馬祖</item>
-    <item>綠島</item>
-    <item>蘭嶼</item>
-    <item>小琉球</item>
-    <item>全台灣</item>
-  </string-array>
-  <string name="taiwan">台灣</string>
   <string-array name="profiles">
     <item>低壓力</item>
     <item>平衡</item>

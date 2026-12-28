@@ -41,31 +41,11 @@ public class Main extends Activity {
   Style style;
   Network net;
   final ExecutorService worker = Executors.newSingleThreadExecutor();
-  final double[][] centers = {
-    {25.047, 121.517},
-    {24.14, 120.68},
-    {22.995, 120.21},
-    {22.63, 120.3},
-    {23.98, 121.61},
-    {22.755, 121.15},
-    {24.804, 120.97},
-    {24.754, 121.75},
-    {23.48, 120.45},
-    {21.945, 120.797},
-    {23.566, 119.566},
-    {24.432, 118.318},
-    {26.16, 119.95},
-    {22.675331, 121.470283},
-    {22.075567, 121.507007},
-    {22.345494, 120.372820},
-    {23.65, 120.98}
-  };
   int mode, epoch, request;
   boolean roads = true, base = true, bikes, mark, online;
   final List<Point> pins = new ArrayList<>(), hazards = new ArrayList<>();
   final List<Feature> stations = new ArrayList<>();
   Network.Ride ride;
-  TextView cityButton;
   LinearLayout sheet;
   int ink = 0xff182939, accent = 0xff006953;
   int[] colors = {0xff087f60, 0xff3789be, 0xffdc8223, 0xffce4350};
@@ -168,19 +148,6 @@ public class Main extends Activity {
     view = new MapView(this);
     root.addView(view);
     view.onCreate(null);
-    cityButton =
-        button(
-            "",
-            v ->
-                new AlertDialog.Builder(this)
-                    .setItems(
-                        array(R.array.cities),
-                        (d, i) -> {
-                          d.dismiss();
-                          jump(i);
-                        })
-                    .show());
-    floating(root, cityButton, Gravity.TOP | Gravity.START, -2, dp(48));
     TextView menu = button("⋮", this::options);
     menu.setTextSize(25);
     menu.setContentDescription(getString(R.string.layers));
@@ -198,7 +165,6 @@ public class Main extends Activity {
             map.getUiSettings().setLogoMargins(dp(46), 0, 0, b - t + dp(24));
           }
         });
-    cityButton.setEnabled(false);
     menu.setEnabled(false);
     view.getMapAsync(
         m -> {
@@ -211,7 +177,6 @@ public class Main extends Activity {
                 new Style.Builder().fromJson(mapStyle()),
                 s -> {
                   style = s;
-                  cityButton.setEnabled(true);
                   menu.setEnabled(true);
                   map.addOnMapClickListener(
                       p -> {
@@ -279,17 +244,10 @@ public class Main extends Activity {
         });
   }
 
-  void jump(int i) {
-    map.moveCamera(
-        CameraUpdateFactory.newLatLngZoom(
-            new LatLng(centers[i][0], centers[i][1]), i == centers.length - 1 ? 6.6 : 14));
-  }
-
   void load() {
     int id = ++epoch;
-    cityButton.setText("  " + getString(R.string.taiwan) + "   ▾  ");
     reset();
-    jump(centers.length - 1);
+    map.moveCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(23.65, 120.98), 6.6));
     worker.execute(
         () -> {
           try {
@@ -537,7 +495,7 @@ public class Main extends Activity {
             base = !base;
           }
           if (id == R.string.bikes) {
-            if (!bikes) jump(0);
+            if (!bikes) map.moveCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(25.047, 121.517), 14));
             bikes = !bikes;
           }
           if (id == R.string.hazard) mark = !mark;

@@ -1,24 +1,4 @@
 <resources>
-  <string-array name="cities">
-    <item>Taipei</item>
-    <item>Taichung</item>
-    <item>Tainan</item>
-    <item>Kaohsiung</item>
-    <item>Hualien</item>
-    <item>Taitung</item>
-    <item>Hsinchu</item>
-    <item>Yilan</item>
-    <item>Chiayi</item>
-    <item>Kenting</item>
-    <item>Penghu</item>
-    <item>Kinmen</item>
-    <item>Matsu</item>
-    <item>Green Island</item>
-    <item>Orchid Island</item>
-    <item>Xiaoliuqiu</item>
-    <item>All Taiwan</item>
-  </string-array>
-  <string name="taiwan">Taiwan</string>
   <string-array name="profiles">
     <item>Low stress</item>
     <item>Balanced</item>
