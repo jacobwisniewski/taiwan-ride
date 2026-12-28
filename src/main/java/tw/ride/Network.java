@@ -8,7 +8,7 @@ import java.util.zip.GZIPInputStream;
 import org.maplibre.geojson.*;
 
 final class Network {
-  static final double[][] WEIGHTS = {{0, 1, 1.25, 5, 18}, {0, 1, 1.1, 1.7, 3}, {0, 1, 1, 1, 1}};
+  static final double[][] WEIGHTS = {{0, 1, 1.25, 5, 18}, {0, 1, 1.1, 1.7, 3.5}, {0, 1, 1, 1, 1}};
   final IntBuffer data;
   final int count, xy, offset, edges;
   final int[] keys, starts;
@@ -139,7 +139,8 @@ final class Network {
   static class Ride {
     List<Feature> lines = new ArrayList<>();
     double[] totals = new double[5];
-    double distance, minutes;
+    double distance, minutes, longest;
+    int turns, crossings, difficult;
     String steps = "";
   }
 
@@ -169,35 +170,126 @@ final class Network {
     }
   }
 
+  static final int ROAD = 0xffffff,
+      JUNCTION = 1 << 24,
+      BUSY = 1 << 25,
+      SIGNAL = 1 << 26,
+      WIDE = 1 << 27,
+      RESTRICTED = 1 << 28;
+  static final int TURN = 1, CROSS = 2, HARD = 4;
+
+  int to(int edge) {
+    return data.get(edges + edge) & MASK;
+  }
+
+  int level(int edge) {
+    return 1 + (data.get(edges + edge) >>> 26 & 3);
+  }
+
+  int info(int edge) {
+    return data.get(edges + first(count) + edge);
+  }
+
+  boolean blocked(int in, int out) {
+    if ((info(in) & RESTRICTED) == 0) return false;
+    int base = edges + 2 * first(count), lo = 0, hi = (data.limit() - base) / 2;
+    while (lo < hi) {
+      int mid = (lo + hi) >>> 1, pos = base + 2 * mid;
+      int x = data.get(pos), y = data.get(pos + 1);
+      if (x == in && y == out) return true;
+      if (x < in || x == in && y < out) lo = mid + 1;
+      else hi = mid;
+    }
+    return false;
+  }
+
+  // Upper bits hold weighted metres. Low bits describe the manoeuvre for the ride summary.
+  static int movement(
+      int from,
+      int next,
+      int before,
+      int after,
+      double angle,
+      boolean reverse,
+      boolean shortBlock) {
+    if (reverse) return (1000 << 3) | TURN | HARD;
+    if ((from & JUNCTION) == 0) return 0;
+    boolean changed = (from & ROAD) != (next & ROAD);
+    double bend = Math.abs(angle);
+    boolean turn = bend >= 35 && (changed || bend >= 70);
+    boolean crossing = (from & BUSY) != 0 && before < 3 && after < 3 && bend < 45;
+    boolean entry = after >= 3 && (before < 3 || turn);
+    boolean left = turn && angle > 0 && (before >= 3 || after >= 3);
+    boolean wide = left && ((from | next) & WIDE) != 0;
+    boolean light = (from & SIGNAL) != 0;
+    int risk = wide ? 500 : crossing ? 300 : left ? 250 : entry ? 150 : 0;
+    if (light) risk /= 3;
+    int effort = turn ? (changed ? 50 : 20) : changed && bend >= 15 ? 12 : 0;
+    if (turn && shortBlock) effort += 25;
+    return ((risk + effort) << 3)
+        | (turn ? TURN : 0)
+        | (crossing ? CROSS : 0)
+        | (risk >= 100 ? HARD : 0);
+  }
+
+  int manoeuvre(int a, int u, int in, int out) {
+    int v = to(out), from = info(in);
+    if (a != v && (from & JUNCTION) == 0) return 0;
+    double east = (lon(u) - lon(a)) * .91, north = lat(u) - lat(a);
+    double x = (lon(v) - lon(u)) * .91, y = lat(v) - lat(u);
+    double angle = Math.toDegrees(Math.atan2(east * y - north * x, east * x + north * y));
+    return movement(
+        from,
+        info(out),
+        level(in),
+        level(out),
+        angle,
+        a == v,
+        east * east + north * north < 200000);
+  }
+
+  // A state is the directed edge used to reach a junction. Two approaches can
+  // have different allowed exits and costs even when they end at the same point.
   Ride solve(int a, int b, int mode) {
     if (a < 0 || b < 0 || a == b) return null;
-    float[] cost = new float[count];
-    Arrays.fill(cost, Float.POSITIVE_INFINITY);
-    cost[a] = 0;
-    int[] prev = new int[count];
-    PriorityQueue<Entry> q = new PriorityQueue<>();
-    q.add(new Entry(a, 0, 0));
-    while (!q.isEmpty()) {
-      Entry cur = q.poll();
-      int u = cur.id;
-      if (u == b) break;
-      if (cur.cost > cost[u]) continue;
+    int size = first(count);
+    float[] costs = new float[size];
+    Arrays.fill(costs, Float.POSITIVE_INFINITY);
+    int[] prev = new int[size];
+    PriorityQueue<Entry> queue = new PriorityQueue<>();
+    for (int j = first(a); j < first(a + 1); j++) {
+      int v = to(j);
+      prev[j] = -1;
+      costs[j] = (float) (length(a, v) * WEIGHTS[mode][level(j)]);
+      queue.add(new Entry(j, costs[j], estimate(v, b)));
+    }
+    while (!queue.isEmpty()) {
+      Entry cur = queue.poll();
+      int in = cur.id, u = to(in);
+      if (cur.cost > costs[in]) continue;
+      if (u == b) return trace(a, in, prev);
+      int parent = prev[in] < 0 ? a : to(prev[in]);
       for (int j = first(u); j < first(u + 1); j++) {
-        int e = data.get(edges + j), v = e & MASK, k = 1 + (e >>> 26 & 3);
-        if (cost[v] <= cur.cost) continue;
-        float value = (float) (cur.cost + length(u, v) * WEIGHTS[mode][k]);
-        if (value >= cost[v]) continue;
-        prev[v] = u | (k << 26);
-        cost[v] = value;
-        q.add(new Entry(v, value, estimate(v, b)));
+        if (costs[j] <= cur.cost || blocked(in, j)) continue;
+        int v = to(j);
+        double penalty = mode == 2 ? 0 : (manoeuvre(parent, u, in, j) >>> 3) * (mode == 0 ? 1 : .6);
+        float value = (float) (cur.cost + length(u, v) * WEIGHTS[mode][level(j)] + penalty);
+        if (value >= costs[j]) continue;
+        prev[j] = in;
+        costs[j] = value;
+        queue.add(new Entry(j, value, estimate(v, b)));
       }
     }
-    if (!Float.isFinite(cost[b])) return null;
+    return null;
+  }
+
+  Ride trace(int start, int last, int[] prev) {
     Ride r = new Ride();
     List<Point> path = new ArrayList<>();
     int level = 0;
-    for (int v = b; v != a; ) {
-      int u = prev[v] & MASK, k = prev[v] >>> 26;
+    double run = 0;
+    for (int j = last; j >= 0; j = prev[j]) {
+      int i = prev[j], v = to(j), u = i < 0 ? start : to(i), k = level(j);
       if (level != k) {
         if (level != 0) r.lines.add(line(path, level));
         level = k;
@@ -208,8 +300,18 @@ final class Network {
       double d = length(u, v);
       r.totals[k] += d;
       r.distance += d;
-      v = u;
+      run += d;
+      if (i < 0) break;
+      int flags = manoeuvre(prev[i] < 0 ? start : to(prev[i]), u, i, j);
+      if ((flags & TURN) != 0) {
+        r.turns++;
+        r.longest = Math.max(r.longest, run);
+        run = 0;
+      }
+      if ((flags & CROSS) != 0) r.crossings++;
+      if ((flags & HARD) != 0) r.difficult++;
     }
+    r.longest = Math.max(r.longest, run);
     r.lines.add(line(path, level));
     r.minutes = r.distance / 250;
     return r;

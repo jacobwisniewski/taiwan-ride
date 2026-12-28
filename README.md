@@ -4,17 +4,21 @@ Native Android 8+ cycling planner with MapLibre and Android language resources. 
 
 Zoom in and tap a road. Pan and zoom to your destination. Tap a second road to calculate the route. Switch between Low stress, Balanced and Shortest. Use the arrows to undo or reverse. Tap the stress legend for a breakdown. Open the top-right menu for layers, hazard pins and online directions. The offline road network and routing run on the device. Online directions send coordinates to the public OSRM bike service. The background uses [OpenFreeMap](https://openfreemap.org/) vector tiles with [OpenMapTiles](https://openmaptiles.org/) data. Online map requests disclose the visible area.
 
-One offline graph covers Taiwan, including intercity roads and offshore islands. The overview shows coastlines and principal roads. Zoom to level 11 for stress colours and 12 for local streets. Ferry links are excluded. Allow 100 MB for the extracted routing cache. Ride time assumes 15 km/h without breaks or elevation adjustments. Points snap to the closest stored vertex within 180 m. Check both endpoints. Missing roads and disconnected paths can affect the result.
+One offline graph covers Taiwan, including intercity roads and offshore islands. The overview shows coastlines and principal roads. Zoom to level 11 for stress colours and 12 for local streets. Ferry links are excluded. Allow 140 MB for the extracted routing cache. Ride time assumes 15 km/h without breaks or elevation adjustments. Points snap to the closest stored vertex within 180 m. Check both endpoints. Missing roads and disconnected paths can affect the result.
 
 ## Estimates
 
-Green represents cycleways and paths explicitly tagged for cycling. Blue represents local roads. Orange represents secondary or tertiary roads, speeds of at least 40 km/h or three lanes. Red represents primary roads, speeds of at least 60 km/h or four lanes. Missing speed or lane tags fall back to road class. These estimates do not measure actual traffic, scooters, junctions, barriers, temporary restrictions or safety. The graph handles common one-way tags but lacks turn restrictions. Personal hazard pins do not change routes.
+Green represents cycleways and paths explicitly tagged for cycling. Blue represents local roads. Orange represents secondary or tertiary roads, speeds of at least 40 km/h or three lanes. Red represents primary roads, speeds of at least 60 km/h or four lanes. Missing speed or lane tags fall back to road class. These estimates do not measure actual traffic, scooters, junctions, barriers, temporary restrictions or safety. The graph handles common one-way tags and mapped via-node turn restrictions. It omits via-way and conditional rules. Personal hazard pins do not change routes.
 
-A* minimises metres multiplied by the following factors in green, blue, orange and red order.
+Edge-based A* tracks the incoming road segment at each junction. The route cost combines distance with turn penalties. Distance weights follow the green, blue, orange and red order.
 
 - Low stress uses 1, 1.25, 5, 18.
-- Balanced uses 1, 1.1, 1.7, 3.
+- Balanced uses 1, 1.1, 1.7, 3.5.
 - Shortest uses 1 for all classes.
+
+Low stress and Balanced penalise changes of direction, turns onto busy roads, left turns across traffic, U-turns and likely crossings. Mapped traffic signals reduce the crossing penalty. Balanced applies 60% of the turn cost. Shortest ignores penalties but respects supported restrictions.
+
+Tap the stress legend for estimated turns, difficult junctions, crossings and the longest distance between turns. Changes of road name alone do not count as turns. The counts use mapped geometry and road classes. Some intersections lack signal or lane information.
 
 ## Build
 

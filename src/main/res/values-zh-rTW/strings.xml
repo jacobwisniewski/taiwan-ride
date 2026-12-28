@@ -39,7 +39,8 @@
   </string-array>
   <string name="step">%1$s  %2$s  ·  %3$d 公尺</string>
   <string name="about">壓力估算</string>
-  <string name="help">依道路類型、車道數及速限估算，不包含即時車流、路口及個人標記。低壓力路線仍可能包含繁忙路段。</string>
+  <string name="manoeuvres">轉彎：%1$d\n複雜路口：%2$d\n穿越繁忙道路：%3$d\n最長無轉彎路段：%4$.2f 公里</string>
+  <string name="help">低壓力與平衡模式偏好較少轉彎。依道路標記、角度及號誌估算，可能遺漏危險、車流與限制。個人標記不影響路線。</string>
   <string name="updates">檢查更新</string>
   <string name="checking">正在檢查更新…</string>
   <string name="current">Taiwan Ride %1$s 已是最新版本。</string>

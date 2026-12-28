@@ -1,12 +1,46 @@
 package tw.ride;
 
 import static org.junit.Assert.*;
+import static tw.ride.Network.*;
 
 import java.io.*;
+import java.util.*;
 import org.junit.Test;
 import org.maplibre.geojson.Point;
 
 public class NetworkTest {
+  static Network.Ride old(Network n, int a, int b, int mode) {
+    if (a < 0 || b < 0 || a == b) return null;
+    float[] cost = new float[n.count];
+    Arrays.fill(cost, Float.POSITIVE_INFINITY);
+    cost[a] = 0;
+    int[] parent = new int[n.count];
+    int[] prev = new int[n.count];
+    PriorityQueue<Entry> q = new PriorityQueue<>();
+    q.add(new Entry(a, 0, 0));
+    while (!q.isEmpty()) {
+      Entry cur = q.poll();
+      int u = cur.id;
+      if (u == b) break;
+      if (cur.cost > cost[u]) continue;
+      for (int j = n.first(u); j < n.first(u + 1); j++) {
+        int e = n.data.get(n.edges + j), v = e & MASK, k = 1 + (e >>> 26 & 3);
+        if (cost[v] <= cur.cost) continue;
+        float value =
+            (float) (cur.cost + n.length(u, v) * (mode == 1 && k == 4 ? 3 : WEIGHTS[mode][k]));
+        if (value >= cost[v]) continue;
+        prev[v] = j;
+        parent[v] = u;
+        cost[v] = value;
+        q.add(new Entry(v, value, n.estimate(v, b)));
+      }
+    }
+    if (!Float.isFinite(cost[b])) return null;
+    int[] path = new int[n.first(n.count)];
+    for (int v = b; v != a; v = parent[v]) path[prev[v]] = parent[v] == a ? -1 : prev[parent[v]];
+    return n.trace(a, prev[b], path);
+  }
+
   @Test
   public void nationalCoverage() throws Exception {
     File cache = new File("build/test-road-network");
@@ -27,6 +61,25 @@ public class NetworkTest {
       for (int mode = 0; mode < 3; mode++) {
         Network.Ride r = n.solve(a, b, mode);
         assertNotNull(r);
+        Network.Ride base = old(n, a, b, mode);
+        if (mode < 2) {
+          assertTrue(r.turns <= base.turns);
+          assertTrue(r.difficult <= base.difficult);
+          assertTrue(r.totals[4] <= base.totals[4] + 100);
+          assertTrue(r.distance < base.distance * 1.1);
+        }
+        System.out.printf(
+            "%d %d %.1f %.1f %d %d %d %d %.0f %.0f%n",
+            a,
+            mode,
+            base.distance / 1000,
+            r.distance / 1000,
+            base.turns,
+            r.turns,
+            base.difficult,
+            r.difficult,
+            base.totals[4],
+            r.totals[4]);
         assertTrue(r.distance > 3000);
         assertEquals(r.distance, java.util.Arrays.stream(r.totals).sum(), 0.1);
         if (mode == 2) assertTrue(r.distance <= last + 1);

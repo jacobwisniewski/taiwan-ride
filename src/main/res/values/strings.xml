@@ -39,7 +39,8 @@
   </string-array>
   <string name="step">%1$s  %2$s  ·  %3$d m</string>
   <string name="about">Stress estimates</string>
-  <string name="help">Estimates use road type, lane count and speed limits. They exclude live traffic, junctions and your hazard pins. Low stress favours quieter roads but can include busy sections.</string>
+  <string name="manoeuvres">Turns: %1$d\nDifficult junctions: %2$d\nBusy road crossings: %3$d\nLongest stretch without a turn: %4$.2f km</string>
+  <string name="help">Low stress and Balanced favour fewer turns. Estimates use road tags, turn angles and mapped signals. They can miss hazards, traffic and restrictions. Personal pins do not affect routing.</string>
   <string name="updates">Check for updates</string>
   <string name="checking">Checking for updates…</string>
   <string name="current">Taiwan Ride %1$s is up to date.</string>

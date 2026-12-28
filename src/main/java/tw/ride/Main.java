@@ -253,7 +253,9 @@ public class Main extends Activity {
           try {
             Network n =
                 new Network(
-                    getAssets().open("taiwan.pack"), new File(getCacheDir(), "taiwan-261227.bin"));
+                    getAssets().open("taiwan.pack"),
+                    new File(getCacheDir(), "taiwan-turns-261227.bin"));
+            new File(getCacheDir(), "taiwan-261227.bin").delete();
             String overview = asset("overview.json");
             List<Feature> list = new ArrayList<>();
             {
@@ -495,7 +497,8 @@ public class Main extends Activity {
             base = !base;
           }
           if (id == R.string.bikes) {
-            if (!bikes) map.moveCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(25.047, 121.517), 14));
+            if (!bikes)
+              map.moveCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(25.047, 121.517), 14));
             bikes = !bikes;
           }
           if (id == R.string.hazard) mark = !mark;
@@ -665,7 +668,16 @@ public class Main extends Activity {
   }
 
   void details() {
-    String msg = "";
+    String msg =
+        ride != null && !online
+            ? getString(
+                    R.string.manoeuvres,
+                    ride.turns,
+                    ride.difficult,
+                    ride.crossings,
+                    ride.longest / 1000)
+                + "\n\n"
+            : "";
     if (ride != null && !online)
       for (int i = 1; i <= 4; i++)
         msg +=
