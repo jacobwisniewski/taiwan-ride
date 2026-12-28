@@ -38,7 +38,7 @@
   <string name="step">%1$s  %2$s  ·  %3$s</string>
   <string name="about">壓力估算</string>
   <string name="manoeuvres">轉彎：%1$d\n複雜路口：%2$d\n穿越繁忙道路：%3$d\n最長無轉彎路段：%4$s</string>
-  <string name="help">低壓力與平衡模式偏好較少轉彎。依道路標記、角度及號誌估算，可能遺漏危險、車流與限制。個人標記不影響路線。</string>
+  <string name="help">地形偏好適用於低壓力及平衡路線。最短路線只考慮距離。時間以總重 105 公斤、功率 110 瓦估算，不計休息與風力。橘色代表每 100 公尺坡度超過 8% 的上坡。橋樑、峭壁和隧道附近可能有誤差。低壓力與平衡模式偏好較少轉彎。依道路標記、角度及號誌估算，可能遺漏危險、車流與限制。個人標記不影響路線。</string>
   <string name="updates">檢查更新</string>
   <string name="checking">正在檢查更新…</string>
   <string name="current">Taiwan Ride %1$s 已是最新版本。</string>
@@ -73,4 +73,8 @@
   <string name="gpx_open">開啟 GPX</string>
   <string name="gpx_error">無法儲存 GPX，請選擇其他資料夾。</string>
   <string name="gpx_info">選擇 Connect 將路線匯入 Garmin Connect。儲存路線後，選擇傳送至裝置。</string>
+  <string name="terrain">地形偏好</string>
+  <string name="grade">%1$.1f%%</string>
+  <string name="slopes">下降 %1$s · 100 公尺最大上坡 %2$s\n橘色 · 超過 8%% 的上坡 %3$s</string>
+  <string-array name="hills"><item>偏好平坦</item><item>平衡</item><item>忽略坡度</item></string-array>
 </resources>

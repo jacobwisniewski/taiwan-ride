@@ -6,3 +6,4 @@ local.properties
 *.p12
 *.apk
 .DS_Store
+/src/main/assets/raw-heights.bin

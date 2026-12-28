@@ -38,7 +38,7 @@
   <string name="step">%1$s  %2$s  ·  %3$s</string>
   <string name="about">Stress estimates</string>
   <string name="manoeuvres">Turns: %1$d\nDifficult junctions: %2$d\nBusy road crossings: %3$d\nLongest stretch without a turn: %4$s</string>
-  <string name="help">Low stress and Balanced favour fewer turns. Estimates use road tags, turn angles and mapped signals. They can miss hazards, traffic and restrictions. Personal pins do not affect routing.</string>
+  <string name="help">Terrain affects Low stress and Balanced. Shortest uses distance only. Time assumes 105 kg total and 110 W, without stops or wind. Orange marks climbs above 8% over 100 m. Terrain estimates can be inaccurate near bridges, cliffs and tunnels. Low stress and Balanced favour fewer turns. Estimates use road tags, turn angles and mapped signals. They can miss hazards, traffic and restrictions. Personal pins do not affect routing.</string>
   <string name="updates">Check for updates</string>
   <string name="checking">Checking for updates…</string>
   <string name="current">Taiwan Ride %1$s is up to date.</string>
@@ -73,4 +73,8 @@
   <string name="gpx_open">Open GPX</string>
   <string name="gpx_error">Could not save the GPX file. Try another folder.</string>
   <string name="gpx_info">Choose Connect to import this course into Garmin Connect. Save the course, then select Send to Device.</string>
+  <string name="terrain">Terrain</string>
+  <string name="grade">%1$.1f%%</string>
+  <string name="slopes">Descent %1$s · Max climb %2$s over 100 m\nOrange · %3$s above 8%%</string>
+  <string-array name="hills"><item>Prefer flat</item><item>Balanced</item><item>Ignore hills</item></string-array>
 </resources>

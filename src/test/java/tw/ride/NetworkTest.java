@@ -47,6 +47,7 @@ public class NetworkTest {
     cache.delete();
     Network n = new Network(new FileInputStream("src/main/assets/taiwan.pack"), cache);
     n.terrain = new Terrain(new FileInputStream("src/main/assets/heights.bin"), n.count);
+    n.readGrades(new FileInputStream("src/main/assets/grades.bin"));
     assertTrue(n.count > 4000000);
     for (double[] pair :
         new double[][] {
@@ -62,6 +63,34 @@ public class NetworkTest {
       for (int mode = 0; mode < 3; mode++) {
         Network.Ride r = n.solve(a, b, mode);
         assertNotNull(r);
+        if (mode < 2) {
+          Network.Ride moderate = r;
+          for (int h = 1; h >= 0; h--) {
+            Network.Ride alt = n.solve(a, b, mode, h, () -> false);
+            assertNotNull(alt);
+            alt = Hills.choose(r, alt);
+            if (h == 1) moderate = alt;
+            else if (alt == r) alt = moderate;
+            assertTrue(alt.totals[4] <= r.totals[4] + Math.max(100, r.totals[4] * .02));
+            assertTrue(alt.maxGrade < 25);
+            assertTrue(alt.minutes > 0);
+            System.out.printf(
+                "H %d %d %d %.1f %.1f %d %d %.0f %.0f %.0f %.0f %.1f%n",
+                a,
+                mode,
+                h,
+                r.distance / 1000,
+                alt.distance / 1000,
+                r.ascent,
+                alt.ascent,
+                r.totals[4],
+                alt.totals[4],
+                r.steep,
+                alt.steep,
+                alt.maxGrade);
+          }
+        }
+
         if (pair[0] == 121.51) {
           org.w3c.dom.NodeList pts = GpxTest.track(r);
           assertEquals(r.profile.size(), pts.getLength());

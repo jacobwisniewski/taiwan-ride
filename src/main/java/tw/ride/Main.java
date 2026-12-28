@@ -46,6 +46,7 @@ public class Main extends Activity {
   Network net;
   final ExecutorService worker = Executors.newSingleThreadExecutor();
   int mode, epoch;
+  volatile int hills;
   volatile int request;
   boolean roads = true, base = true, bikes, mark, online;
   final List<Point> pins = new ArrayList<>(), hazards = new ArrayList<>();
@@ -129,6 +130,7 @@ public class Main extends Activity {
   @Override
   public void onCreate(Bundle state) {
     super.onCreate(state);
+    hills = getPreferences(0).getInt("hills", Hills.BALANCED);
     if (state != null) {
       pendingGpx = state.getString("gpx");
       pickerOpen = pendingGpx != null;
@@ -266,6 +268,7 @@ public class Main extends Activity {
                     getAssets().open("taiwan.pack"),
                     new File(getCacheDir(), "taiwan-turns-261227.bin"));
             new File(getCacheDir(), "taiwan-261227.bin").delete();
+            n.readGrades(getAssets().open("grades.bin"));
             n.terrain = new Terrain(getAssets().open("heights.bin"), n.count);
             String overview = asset("overview.json");
             List<Feature> list = new ArrayList<>();
@@ -511,23 +514,49 @@ public class Main extends Activity {
       };
 
   Network.Ride route(List<Point> stops, int profile, boolean remote, int token) {
+    int preference = profile == 2 ? Hills.IGNORE : hills;
     Network.Ride total = new Network.Ride();
     for (int i = 1; i < stops.size(); i++) {
       if (token != request) return null;
       Point a = stops.get(i - 1), b = stops.get(i);
-      String key = profile + "/" + a.toJson() + "/" + b.toJson();
+      String key = preference + "/" + profile + "/" + a.toJson() + "/" + b.toJson();
       Network.Ride leg = remote ? null : legs.get(key);
       if (leg == null) {
         try {
           leg =
               remote
                   ? directions(a, b)
-                  : net.solve(net.snap(a), net.snap(b), profile, () -> token != request);
+                  : net.solve(
+                      net.snap(a), net.snap(b), profile, preference, () -> token != request);
         } catch (Exception ex) {
           android.util.Log.w("Ride", "leg", ex);
           return null;
         }
         if (leg == null) return null;
+        if (!remote && preference != Hills.IGNORE) {
+          String baseline = Hills.IGNORE + key.substring(key.indexOf('/'));
+          Network.Ride base = legs.get(baseline);
+          if (base == null) {
+            base =
+                net.solve(net.snap(a), net.snap(b), profile, Hills.IGNORE, () -> token != request);
+            if (base == null) return null;
+            legs.put(baseline, base);
+          }
+          leg = Hills.choose(base, leg);
+          if (leg == base && preference == Hills.FLAT) {
+            String moderate = Hills.BALANCED + key.substring(key.indexOf('/'));
+            Network.Ride fallback = legs.get(moderate);
+            if (fallback == null) {
+              fallback =
+                  net.solve(
+                      net.snap(a), net.snap(b), profile, Hills.BALANCED, () -> token != request);
+              if (fallback == null) return null;
+              fallback = Hills.choose(base, fallback);
+              legs.put(moderate, fallback);
+            }
+            leg = fallback;
+          }
+        }
         if (!remote) legs.put(key, leg);
       }
       total.append(leg, i - 1);
@@ -732,6 +761,13 @@ public class Main extends Activity {
 
   void options(View v) {
     PopupMenu menu = new PopupMenu(this, v);
+    if (!online)
+      menu.getMenu()
+          .add(
+              0,
+              R.string.terrain,
+              0,
+              getString(R.string.terrain) + " · " + array(R.array.hills)[hills]);
     if (ride != null)
       menu.getMenu()
           .add(0, R.string.export_gpx, 0, R.string.export_gpx)
@@ -757,6 +793,24 @@ public class Main extends Activity {
     menu.setOnMenuItemClickListener(
         item -> {
           int id = item.getItemId();
+          if (id == R.string.terrain) {
+            new AlertDialog.Builder(this)
+                .setTitle(R.string.terrain)
+                .setSingleChoiceItems(
+                    array(R.array.hills),
+                    hills,
+                    (dialog, i) -> {
+                      dialog.dismiss();
+                      if (i == hills) return;
+                      hills = i;
+                      getPreferences(0).edit().putInt("hills", i).apply();
+                      choices = new Network.Ride[3];
+                      if (pins.size() >= 2) calculate();
+                    })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+            return true;
+          }
           if (id == R.string.export_gpx) {
             exportTrack();
             return true;
@@ -952,7 +1006,7 @@ public class Main extends Activity {
           v -> {
             expanded = !expanded;
             render();
-            sheet.post(() -> map.scrollBy(0, dp(expanded ? -94 : 94)));
+            sheet.post(() -> map.scrollBy(0, dp(expanded ? -111 : 111)));
           });
       label.setContentDescription(
           heading + " " + getString(expanded ? R.string.collapse : R.string.expand));
@@ -1070,7 +1124,15 @@ public class Main extends Activity {
     TextView elevation = text(getString(R.string.elevation, peak), 13, ink);
     elevation.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
     sheet.addView(elevation, -1, dp(32));
-    sheet.addView(new ProfileView(this, ride), -1, dp(108));
+    sheet.addView(new ProfileView(this, ride), -1, dp(100));
+    String grade = ride.distance < 100 ? "—" : getString(R.string.grade, ride.maxGrade);
+    TextView slopes =
+        text(
+            getString(R.string.slopes, distance(ride.descent), grade, distance(ride.steep)),
+            12,
+            ink);
+    slopes.setOnClickListener(v -> details());
+    sheet.addView(slopes, -1, dp(42));
     TextView stats =
         text(
             getString(R.string.trip_stats, pins.size(), ride.turns, ride.difficult, ride.crossings),

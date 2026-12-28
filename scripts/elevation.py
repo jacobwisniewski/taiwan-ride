@@ -36,4 +36,4 @@ dx,dy=x-ix,y-iy
 z=sum(grid[iy+b,ix+a]*(dx if a else 1-dx)*(dy if b else 1-dy) for a in [0,1] for b in [0,1])
 print(z.min(),z.max(),flush=True)
 assert np.isfinite(z).all() and z.min()>-100 and z.max()<4200
-np.rint(z).astype('>i2').tofile(assets/'heights.bin')
+np.rint(z).astype('>i2').tofile(assets/'raw-heights.bin')

@@ -10,6 +10,22 @@ import org.maplibre.geojson.*;
 final class Network {
   static final double[][] WEIGHTS = {{0, 1, 1.25, 5, 18}, {0, 1, 1.1, 1.7, 3.5}, {0, 1, 1, 1, 1}};
   Terrain terrain;
+  byte[] grades;
+
+  void readGrades(InputStream stream) throws IOException {
+    grades = new byte[first(count)];
+    try (DataInputStream in = new DataInputStream(stream)) {
+      in.readFully(grades);
+      if (in.read() != -1) throw new IOException("Grade count mismatch");
+    }
+  }
+
+  double weight(int edge, int mode, int hills) {
+    double w = WEIGHTS[mode][level(edge)];
+    if (mode == 2 || grades == null || hills == Hills.IGNORE) return w;
+    return w + Hills.penalty[hills][50 + grades[edge]];
+  }
+
   final IntBuffer data;
   final int count, xy, offset, edges;
   final int[] keys, starts;
@@ -139,6 +155,8 @@ final class Network {
 
   static class Ride {
     int ascent;
+    double descent, maxGrade, steep;
+    final List<double[]> climbs = new ArrayList<>();
     final List<double[]> profile = new ArrayList<>();
     List<Feature> lines = new ArrayList<>();
     double[] totals = new double[5];
@@ -156,6 +174,10 @@ final class Network {
       for (int k = 1; k <= 4; k++) totals[k] += part.totals[k];
       for (double[] sample : part.profile)
         profile.add(new double[] {distance + sample[0], sample[1]});
+      for (double[] c : part.climbs) climbs.add(new double[] {distance + c[0], distance + c[1]});
+      descent += part.descent;
+      maxGrade = Math.max(maxGrade, part.maxGrade);
+      steep += part.steep;
       distance += part.distance;
       minutes += part.minutes;
       ascent += part.ascent;
@@ -274,10 +296,10 @@ final class Network {
   // A state is the directed edge used to reach a junction. Two approaches can
   // have different allowed exits and costs even when they end at the same point.
   Ride solve(int a, int b, int mode) {
-    return solve(a, b, mode, () -> false);
+    return solve(a, b, mode, Hills.IGNORE, () -> false);
   }
 
-  Ride solve(int a, int b, int mode, java.util.function.BooleanSupplier cancelled) {
+  Ride solve(int a, int b, int mode, int hills, java.util.function.BooleanSupplier cancelled) {
     if (a < 0 || b < 0 || a == b) return null;
     int size = first(count);
     float[] costs = new float[size];
@@ -287,7 +309,7 @@ final class Network {
     for (int j = first(a); j < first(a + 1); j++) {
       int v = to(j);
       prev[j] = -1;
-      costs[j] = (float) (length(a, v) * WEIGHTS[mode][level(j)]);
+      costs[j] = (float) (length(a, v) * weight(j, mode, hills));
       queue.add(new Entry(j, costs[j], estimate(v, b)));
     }
     while (!queue.isEmpty()) {
@@ -301,7 +323,7 @@ final class Network {
         if (costs[j] <= cur.cost || blocked(in, j)) continue;
         int v = to(j);
         double penalty = mode == 2 ? 0 : (manoeuvre(parent, u, in, j) >>> 3) * (mode == 0 ? 1 : .6);
-        float value = (float) (cur.cost + length(u, v) * WEIGHTS[mode][level(j)] + penalty);
+        float value = (float) (cur.cost + length(u, v) * weight(j, mode, hills) + penalty);
         if (value >= costs[j]) continue;
         prev[j] = in;
         costs[j] = value;
@@ -354,6 +376,7 @@ final class Network {
     Collections.reverse(r.profile);
     for (double[] sample : r.profile) sample[0] = r.distance - sample[0];
     r.minutes = r.distance / 250;
+    Hills.measure(r);
     return r;
   }
 }

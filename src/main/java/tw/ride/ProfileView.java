@@ -62,5 +62,13 @@ final class ProfileView extends View {
     pen.setStyle(Paint.Style.FILL);
     pen.setColor(0x30006953);
     canvas.drawPath(line, pen);
+    pen.setStyle(Paint.Style.STROKE);
+    pen.setColor(0xffd2571e);
+    pen.setStrokeWidth(owner.dp(3));
+    for (double[] span : ride.climbs) {
+      float start = left + width * (float) (span[0] / ride.distance);
+      float end = left + width * (float) (span[1] / ride.distance);
+      canvas.drawLine(start, bottom, Math.max(start + 1, end), bottom, pen);
+    }
   }
 }

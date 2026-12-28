@@ -4,7 +4,7 @@ Native Android 8+ cycling planner with MapLibre and Android language resources. 
 
 Zoom in and tap a road. Pan and zoom to your destination. Tap a second road to calculate the route. Tap another road to extend it. To insert a stop, tap the route line and then tap the desired location. Drag a pin to move it or tap it to move or remove it. Each stop is a separate leg. The planner does not check turn restrictions across leg boundaries. Switch between Low stress, Balanced and Shortest. Use the arrows to undo or reverse. Tap the stress legend for a breakdown. Open the top-right menu for layers, hazard pins and online directions. The offline road network and routing run on the device. Online directions send coordinates to the public OSRM bike service. The background uses [OpenFreeMap](https://openfreemap.org/) vector tiles with [OpenMapTiles](https://openmaptiles.org/) data. Online map requests disclose the visible area.
 
-One offline graph covers Taiwan, including intercity roads and offshore islands. The overview shows coastlines and principal roads. Zoom to level 11 for stress colours and 12 for local streets. Ferry links are excluded. Allow 140 MB for the extracted routing cache. Ride time assumes 15 km/h without breaks or elevation adjustments. Points snap to the closest stored vertex within 180 m. Check both endpoints. Missing roads and disconnected paths can affect the result.
+One offline graph covers Taiwan, including intercity roads and offshore islands. The overview shows coastlines and principal roads. Zoom to level 11 for stress colours and 12 for local streets. Ferry links are excluded. Allow 140 MB for the extracted routing cache. Points snap to the closest stored vertex within 180 m. Check both endpoints. Missing roads and disconnected paths can affect the result.
 
 ## Estimates
 
@@ -36,9 +36,13 @@ The updater checks the release URL, size, SHA-256 digest, package name, version 
 
 ## Compare rides
 
-After planning an offline ride, the selected button shows totals and the other buttons show signed differences. Tap the distance, time and ascent heading to expand the elevation profile and trip statistics. Tap again to collapse. Each alternative shows the differences in riding time, distance and estimated total ascent. Distances above 1,000 m use kilometres. Riding time uses a fixed 15 km/h and does not account for climbing.
+After planning an offline ride, the selected button shows totals and the other buttons show signed differences. Tap the distance, time and ascent heading to expand the elevation profile and trip statistics. Tap again to collapse. Each alternative shows the differences in riding time, distance and estimated total ascent. Distances above 1,000 m use kilometres. The orange marks on the elevation graph show climbs above 8% over a 100 m window.
 
-Elevation samples come from [Mapzen Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), with global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey and ETOPO1 data from NOAA. See [source credits](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Run `python3 scripts/elevation.py` after rebuilding the road pack. The script interpolates zoom 11 heights at road vertices. A 5 m reversal threshold reduces noise. Terrain elevations may differ from road elevations, especially on bridges, near cliffs and in tunnels.
+Open **⋮ → Terrain** to select Balanced (default), Prefer flat or Ignore hills. The first two options increase the cost of steep climbs and, to a lesser extent, steep descents. Shortest always uses distance alone. For each leg, the planner rejects an alternative if it adds more high-stress riding than the larger of 100 m or 2% of the original high-stress distance. Prefer flat can fall back to Balanced. No setting guarantees a flat route.
+
+Offline riding time includes hills for all settings. The model assumes 105 kg for the rider, bike and bags, 110 W at the wheel, still air and no stops. Estimated speeds range from 3 to 32 km/h.
+
+Elevation samples come from [Mapzen Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), with global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey and ETOPO1 data from NOAA. See [source credits](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). After rebuilding the road pack, run `python3 scripts/elevation.py` and then `python3 scripts/grades.py` with NumPy and SciPy installed. The second script limits elevation spikes with a 20% slope envelope and stores directional gradients in 0.5% steps. The script interpolates zoom 11 heights at road vertices. A 5 m reversal threshold reduces noise. Terrain elevations may differ from road elevations, especially on bridges, near cliffs and in tunnels.
 
 ## Garmin course export
 
