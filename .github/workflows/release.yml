@@ -15,7 +15,7 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
-      - run: node scripts/test.cjs
+      - run: ./gradlew testDebugUnitTest
       - name: Build signed APK
         env:
           SIGN_STORE: ${{ secrets.SIGN_STORE }}

@@ -1,0 +1,51 @@
+<resources>
+  <string-array name="cities">
+    <item>台北</item>
+    <item>台中</item>
+    <item>台南</item>
+    <item>高雄</item>
+    <item>花蓮</item>
+    <item>台東</item>
+  </string-array>
+  <string-array name="profiles">
+    <item>低壓力</item>
+    <item>平衡</item>
+    <item>最短</item>
+  </string-array>
+  <string-array name="levels">
+    <item>低</item>
+    <item>較低</item>
+    <item>較高</item>
+    <item>高</item>
+  </string-array>
+  <string name="layers">地圖選項</string>
+  <string name="roads">交通壓力</string>
+  <string name="base">線上街道圖</string>
+  <string name="bikes">台北 YouBike 站點</string>
+  <string name="hazard">標記危險</string>
+  <string name="remove">移除此危險標記？</string>
+  <string name="mark">點選危險地點</string>
+  <string name="start">點選道路設定起點</string>
+  <string name="finish">點選目的地</string>
+  <string name="loading">載入中…</string>
+  <string name="outside">請選擇市區路網內的道路</string>
+  <string name="failed">無法規劃路線，請選擇其他地點。</string>
+  <string name="undo">復原</string>
+  <string name="reverse">反向</string>
+  <string name="clear">清除路線</string>
+  <string name="summary">%1$.2f 公里   ·   %2$d 分鐘</string>
+  <string name="exposure">高壓力路段 %1$d 公尺</string>
+  <string name="breakdown">%1$s   %2$d 公尺   ·   %3$.1f%%</string>
+  <string name="online">線上導航</string>
+  <string-array name="directions">
+    <item>沿路前進</item>
+    <item>左轉</item>
+    <item>右轉</item>
+    <item>直行</item>
+    <item>抵達</item>
+    <item>迴轉</item>
+  </string-array>
+  <string name="step">%1$s  %2$s  ·  %3$d 公尺</string>
+  <string name="about">壓力估算</string>
+  <string name="help">依道路類型、車道數及速限估算，不包含即時車流、路口及個人標記。低壓力路線仍可能包含繁忙路段。</string>
+</resources>

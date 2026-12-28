@@ -1,0 +1,362 @@
+{
+  "version": 8,
+  "sources": {
+    "tiles": {
+      "type": "vector",
+      "url": "https://tiles.openfreemap.org/planet"
+    },
+    "roads": {
+      "type": "geojson",
+      "data": {
+        "type": "FeatureCollection",
+        "features": []
+      }
+    },
+    "route": {
+      "type": "geojson",
+      "data": {
+        "type": "FeatureCollection",
+        "features": []
+      }
+    },
+    "dots": {
+      "type": "geojson",
+      "data": {
+        "type": "FeatureCollection",
+        "features": []
+      }
+    },
+    "bikes": {
+      "type": "geojson",
+      "data": {
+        "type": "FeatureCollection",
+        "features": []
+      }
+    },
+    "hazards": {
+      "type": "geojson",
+      "data": {
+        "type": "FeatureCollection",
+        "features": []
+      }
+    }
+  },
+  "layers": [
+    {
+      "id": "paper",
+      "type": "background",
+      "paint": {
+        "background-color": "#f2f4f1"
+      }
+    },
+    {
+      "id": "base-green",
+      "source": "tiles",
+      "type": "fill",
+      "paint": {
+        "fill-color": "#deeadd"
+      },
+      "source-layer": "landcover",
+      "filter": [
+        "in",
+        "class",
+        "grass",
+        "wood",
+        "forest"
+      ]
+    },
+    {
+      "id": "base-park",
+      "source": "tiles",
+      "type": "fill",
+      "paint": {
+        "fill-color": "#d8e9d9"
+      },
+      "source-layer": "park"
+    },
+    {
+      "id": "base-water",
+      "source": "tiles",
+      "type": "fill",
+      "paint": {
+        "fill-color": "#bcdde9"
+      },
+      "source-layer": "water"
+    },
+    {
+      "id": "base-canal",
+      "source": "tiles",
+      "type": "line",
+      "paint": {
+        "line-color": "#bcdde9",
+        "line-width": 2
+      },
+      "source-layer": "waterway"
+    },
+    {
+      "id": "base-blocks",
+      "source": "tiles",
+      "type": "fill",
+      "paint": {
+        "fill-color": "#e6e7e4"
+      },
+      "source-layer": "building",
+      "minzoom": 15
+    },
+    {
+      "id": "base-streets",
+      "source": "tiles",
+      "type": "line",
+      "paint": {
+        "line-color": "#ffffff",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          11,
+          0.6,
+          14,
+          2,
+          17,
+          7
+        ]
+      },
+      "source-layer": "transportation"
+    },
+    {
+      "id": "base-main",
+      "source": "tiles",
+      "type": "line",
+      "paint": {
+        "line-color": "#dad8d2",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          11,
+          1,
+          14,
+          3,
+          17,
+          9
+        ]
+      },
+      "source-layer": "transportation",
+      "filter": [
+        "in",
+        "class",
+        "primary",
+        "motorway",
+        "trunk",
+        "secondary"
+      ]
+    },
+    {
+      "id": "network",
+      "type": "line",
+      "source": "roads",
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": [
+          "match",
+          [
+            "get",
+            "level"
+          ],
+          1,
+          "#087f60",
+          2,
+          "#3789be",
+          3,
+          "#dc8223",
+          4,
+          "#ce4350",
+          "#343eaa"
+        ],
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          11,
+          0.35,
+          14,
+          1.15,
+          17,
+          2.6
+        ],
+        "line-opacity": 0.64
+      }
+    },
+    {
+      "id": "base-transportation_name",
+      "source": "tiles",
+      "type": "symbol",
+      "paint": {
+        "text-color": "#53636b",
+        "text-halo-color": "#ffffff",
+        "text-halo-width": 1.6
+      },
+      "source-layer": "transportation_name",
+      "minzoom": 14,
+      "layout": {
+        "symbol-placement": "line",
+        "text-field": [
+          "coalesce",
+          [
+            "get",
+            "name:en"
+          ],
+          [
+            "get",
+            "name:latin"
+          ],
+          [
+            "get",
+            "name"
+          ]
+        ],
+        "text-font": [
+          "Noto Sans Regular"
+        ],
+        "text-size": 11,
+        "text-padding": 9
+      }
+    },
+    {
+      "id": "base-place",
+      "source": "tiles",
+      "type": "symbol",
+      "paint": {
+        "text-color": "#53636b",
+        "text-halo-color": "#ffffff",
+        "text-halo-width": 1.6
+      },
+      "source-layer": "place",
+      "minzoom": 9,
+      "layout": {
+        "symbol-placement": "point",
+        "text-field": [
+          "coalesce",
+          [
+            "get",
+            "name:en"
+          ],
+          [
+            "get",
+            "name:latin"
+          ],
+          [
+            "get",
+            "name"
+          ]
+        ],
+        "text-font": [
+          "Noto Sans Regular"
+        ],
+        "text-size": 14,
+        "text-padding": 9
+      }
+    },
+    {
+      "id": "outline",
+      "type": "line",
+      "source": "route",
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": "#ffffff",
+        "line-width": 8,
+        "line-opacity": 1
+      }
+    },
+    {
+      "id": "path",
+      "type": "line",
+      "source": "route",
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": [
+          "match",
+          [
+            "get",
+            "level"
+          ],
+          1,
+          "#087f60",
+          2,
+          "#3789be",
+          3,
+          "#dc8223",
+          4,
+          "#ce4350",
+          "#343eaa"
+        ],
+        "line-width": 5,
+        "line-opacity": 1
+      }
+    },
+    {
+      "id": "bikes",
+      "type": "circle",
+      "source": "bikes",
+      "paint": {
+        "circle-color": "#079485",
+        "circle-radius": 4,
+        "circle-stroke-color": "#ffffff",
+        "circle-stroke-width": 2.5
+      }
+    },
+    {
+      "id": "hazards",
+      "type": "circle",
+      "source": "hazards",
+      "paint": {
+        "circle-color": "#dc4936",
+        "circle-radius": 6,
+        "circle-stroke-color": "#ffffff",
+        "circle-stroke-width": 2.5
+      }
+    },
+    {
+      "id": "dots",
+      "type": "circle",
+      "source": "dots",
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "index"
+          ],
+          0,
+          "#007858",
+          "#202e42"
+        ],
+        "circle-radius": 8,
+        "circle-stroke-color": "#ffffff",
+        "circle-stroke-width": 2.5
+      }
+    }
+  ],
+  "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf"
+}
