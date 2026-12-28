@@ -139,11 +139,32 @@ final class Network {
 
   static class Ride {
     int ascent;
+    final List<double[]> profile = new ArrayList<>();
     List<Feature> lines = new ArrayList<>();
     double[] totals = new double[5];
     double distance, minutes, longest;
     int turns, crossings, difficult;
     String steps = "";
+
+    void append(Ride part, int index) {
+      for (Feature line : part.lines) {
+        Feature copy = Feature.fromGeometry(line.geometry());
+        copy.addNumberProperty("level", line.getNumberProperty("level"));
+        copy.addNumberProperty("leg", index);
+        lines.add(copy);
+      }
+      for (int k = 1; k <= 4; k++) totals[k] += part.totals[k];
+      for (double[] sample : part.profile)
+        profile.add(new double[] {distance + sample[0], sample[1]});
+      distance += part.distance;
+      minutes += part.minutes;
+      ascent += part.ascent;
+      turns += part.turns;
+      crossings += part.crossings;
+      difficult += part.difficult;
+      longest = Math.max(longest, part.longest);
+      steps += part.steps;
+    }
   }
 
   double length(int a, int b) {
@@ -295,6 +316,7 @@ final class Network {
     Terrain.Gain gain = terrain == null ? null : new Terrain.Gain(terrain.heights.get(to(last)));
     List<Point> path = new ArrayList<>();
     int level = 0;
+    if (terrain != null) r.profile.add(new double[] {0, terrain.heights.get(to(last))});
     double run = 0;
     for (int j = last; j >= 0; j = prev[j]) {
       int i = prev[j], v = to(j), u = i < 0 ? start : to(i), k = level(j);
@@ -309,6 +331,7 @@ final class Network {
       double d = length(u, v);
       r.totals[k] += d;
       r.distance += d;
+      if (terrain != null) r.profile.add(new double[] {r.distance, terrain.heights.get(u)});
       run += d;
       if (i < 0) break;
       int flags = manoeuvre(prev[i] < 0 ? start : to(prev[i]), u, i, j);
@@ -323,6 +346,8 @@ final class Network {
     r.longest = Math.max(r.longest, run);
     r.lines.add(line(path, level));
     if (gain != null) r.ascent = gain.metres();
+    Collections.reverse(r.profile);
+    for (double[] sample : r.profile) sample[0] = r.distance - sample[0];
     r.minutes = r.distance / 250;
     return r;
   }

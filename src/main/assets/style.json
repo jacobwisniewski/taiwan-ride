@@ -387,7 +387,9 @@
           ],
           0,
           "#007858",
-          "#202e42"
+          1,
+          "#202e42",
+          "#ef752f"
         ],
         "circle-radius": 8,
         "circle-stroke-color": "#ffffff",

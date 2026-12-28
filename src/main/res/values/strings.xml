@@ -25,8 +25,6 @@
   <string name="undo">Undo</string>
   <string name="reverse">Reverse</string>
   <string name="clear">Clear route</string>
-  <string name="summary">%1$s   ·   %2$d min</string>
-  <string name="exposure">%1$s of high stress</string>
   <string name="breakdown">%1$s   %2$s   ·   %3$.1f%%</string>
   <string name="online">Online directions</string>
   <string-array name="directions">
@@ -54,14 +52,20 @@
   <string name="permission">Allow Taiwan Ride to install updates in Android settings. Then return to the app.</string>
   <string name="settings">Open settings</string>
   <string name="install">Install update</string>
-  <string name="long_summary">%1$s · %2$dh %3$02dm</string>
   <string name="routing">Planning route…</string>
   <string name="retry">Retry loading roads</string>
   <string name="km">km</string>
   <string name="metres">m</string>
   <string name="minutes">%1$d min</string>
   <string name="hours">%1$dh %2$02dm</string>
-  <string name="compare">Compare</string>
-  <string name="compareTitle">Compare routes</string>
-  <string name="estimates">Changes are relative to the selected route. ↑ shows estimated climbing. Time assumes 15 km/h. Tap a route to select it.</string>
+  <string name="whole_hours">%1$dh</string>
+  <string name="stop">Stop %1$d</string>
+  <string name="move_stop">Move stop</string>
+  <string name="delete_stop">Remove stop</string>
+  <string name="place_stop">Tap the new stop location</string>
+  <string name="duplicate">Choose a different road point</string>
+  <string name="elevation">Elevation · highest point %1$d m</string>
+  <string name="trip_stats">%1$d stops · %2$d turns\n%3$d difficult junctions · %4$d busy crossings</string>
+  <string name="collapse">Show compact route</string>
+  <string name="expand">Show elevation and details</string>
 </resources>

@@ -26,6 +26,7 @@ public class Main extends Activity {
   @Override
   protected void onSaveInstanceState(Bundle out) {
     super.onSaveInstanceState(out);
+    out.putBoolean("expanded", expanded);
     out.putInt("profile", mode);
     out.putBoolean("remote", online);
     out.putBoolean("roads", roads);
@@ -184,6 +185,7 @@ public class Main extends Activity {
                         tap(Point.fromLngLat(p.getLongitude(), p.getLatitude()));
                         return true;
                       });
+                  view.setOnTouchListener(this::touchPin);
                   map.addOnCameraIdleListener(this::drawRoads);
                   load();
                 });
@@ -280,6 +282,7 @@ public class Main extends Activity {
                   ((GeoJsonSource) style.getSource("overview")).setGeoJson(overview);
                   drawRoads();
                   if (restore != null) {
+                    expanded = restore.getBoolean("expanded");
                     mode = restore.getInt("profile");
                     online = restore.getBoolean("remote");
                     roads = restore.getBoolean("roads", true);
@@ -311,6 +314,11 @@ public class Main extends Activity {
   }
 
   void reset() {
+    expanded = false;
+    pending = -1;
+    history.clear();
+    moving = -1;
+    inserting = -1;
     pins.clear();
     ride = null;
     mark = false;
@@ -346,6 +354,112 @@ public class Main extends Activity {
           Toast.makeText(this, f.getStringProperty("name"), Toast.LENGTH_SHORT).show();
           return;
         }
+    if (moving < 0 && inserting < 0) {
+      for (int i = 0; i < pins.size(); i++)
+        if (close(p, pins.get(i))) {
+          editPin(i);
+          return;
+        }
+      if (ride != null) {
+        android.graphics.PointF q = map.getProjection().toScreenLocation(coord(p));
+        float d = dp(9);
+        List<Feature> hits =
+            map.queryRenderedFeatures(
+                new android.graphics.RectF(q.x - d, q.y - d, q.x + d, q.y + d), "path");
+        for (Feature hit : hits)
+          if (hit.hasProperty("leg")) {
+            inserting = hit.getNumberProperty("leg").intValue() + 1;
+            if (inserting >= pins.size()) {
+              inserting = -1;
+              break;
+            }
+            render();
+            return;
+          }
+      }
+    }
+    place(p);
+  }
+
+  final Deque<List<Point>> history = new ArrayDeque<>();
+  int moving = -1, inserting = -1, drag = -1;
+  float downX, downY;
+  boolean dragged;
+
+  void saveEdit() {
+    history.push(new ArrayList<>(pins));
+    if (history.size() > 50) history.removeLast();
+  }
+
+  void undo() {
+    moving = inserting = -1;
+    if (history.isEmpty()) {
+      if (!pins.isEmpty()) pins.remove(pins.size() - 1);
+    } else {
+      pins.clear();
+      pins.addAll(history.pop());
+    }
+    calculate();
+  }
+
+  void editPin(int index) {
+    new AlertDialog.Builder(this)
+        .setTitle(getString(R.string.stop, index + 1))
+        .setItems(
+            new String[] {getString(R.string.move_stop), getString(R.string.delete_stop)},
+            (d, item) -> {
+              if (item == 0) {
+                moving = index;
+                render();
+              } else {
+                saveEdit();
+                pins.remove(index);
+                calculate();
+              }
+            })
+        .show();
+  }
+
+  boolean touchPin(View v, MotionEvent e) {
+    if (map == null || net == null || mark || moving >= 0 || inserting >= 0) return false;
+    android.graphics.PointF pos = new android.graphics.PointF(e.getX(), e.getY());
+    LatLng ll = map.getProjection().fromScreenLocation(pos);
+    Point p = Point.fromLngLat(ll.getLongitude(), ll.getLatitude());
+    if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+      drag = -1;
+      dragged = false;
+      downX = e.getX();
+      downY = e.getY();
+      for (int i = 0; i < pins.size(); i++)
+        if (close(p, pins.get(i))) {
+          drag = i;
+          break;
+        }
+    }
+    if (drag < 0) return false;
+    if (e.getActionMasked() == MotionEvent.ACTION_CANCEL || e.getPointerCount() > 1) {
+      drag = -1;
+      render();
+      return true;
+    }
+    if (Math.hypot(e.getX() - downX, e.getY() - downY)
+        > ViewConfiguration.get(this).getScaledTouchSlop()) dragged = true;
+    if (e.getActionMasked() == MotionEvent.ACTION_UP) {
+      int i = drag;
+      drag = -1;
+      if (dragged) {
+        moving = i;
+        place(p);
+        if (moving >= 0) {
+          moving = -1;
+          render();
+        }
+      } else editPin(i);
+    } else if (dragged) drawPins(p);
+    return true;
+  }
+
+  void place(Point p) {
     if (!online) {
       int id = net.snap(p);
       if (id < 0) {
@@ -354,9 +468,16 @@ public class Main extends Activity {
       }
       p = net.point(id);
     }
-    if (pins.size() == 2) reset();
-    if (pins.contains(p)) return;
-    pins.add(p);
+    int i = moving >= 0 ? moving : inserting >= 0 ? inserting : pins.size();
+    int next = moving >= 0 ? i + 1 : i;
+    if (i > 0 && pins.get(i - 1).equals(p) || next < pins.size() && pins.get(next).equals(p)) {
+      toast(R.string.duplicate);
+      return;
+    }
+    saveEdit();
+    if (moving >= 0) pins.set(i, p);
+    else pins.add(i, p);
+    moving = inserting = -1;
     calculate();
   }
 
@@ -374,44 +495,64 @@ public class Main extends Activity {
   }
 
   Network.Ride[] choices = new Network.Ride[3];
-  Point start, end;
+  List<Point> itinerary = Collections.emptyList();
+  final Map<String, Network.Ride> legs =
+      new LinkedHashMap<String, Network.Ride>(24, .75f, true) {
+        protected boolean removeEldestEntry(Map.Entry<String, Network.Ride> entry) {
+          return size() > 24;
+        }
+      };
+
+  Network.Ride route(List<Point> stops, int profile, boolean remote, int token) {
+    Network.Ride total = new Network.Ride();
+    for (int i = 1; i < stops.size(); i++) {
+      if (token != request) return null;
+      Point a = stops.get(i - 1), b = stops.get(i);
+      String key = profile + "/" + a.toJson() + "/" + b.toJson();
+      Network.Ride leg = remote ? null : legs.get(key);
+      if (leg == null) {
+        try {
+          leg =
+              remote
+                  ? directions(a, b)
+                  : net.solve(net.snap(a), net.snap(b), profile, () -> token != request);
+        } catch (Exception ex) {
+          android.util.Log.w("Ride", "leg", ex);
+          return null;
+        }
+        if (leg == null) return null;
+        if (!remote) legs.put(key, leg);
+      }
+      total.append(leg, i - 1);
+    }
+    return total;
+  }
 
   void calculate() {
+    pending = -1;
     int id = ++request;
     ride = null;
     render();
-    if (pins.size() != 2) return;
-    Point a = pins.get(0), b = pins.get(1);
-    if (!a.equals(start) || !b.equals(end)) {
+    if (pins.size() < 2) return;
+    List<Point> stops = new ArrayList<>(pins);
+    if (!stops.equals(itinerary)) {
       choices = new Network.Ride[3];
-      start = a;
-      end = b;
+      itinerary = stops;
     }
-    Network n = net;
     int profile = mode;
     boolean remote = online;
     Network.Ride saved = choices[profile];
     worker.execute(
         () -> {
           if (id != request) return;
-          Network.Ride result = null;
-          try {
-            result =
-                remote
-                    ? directions(a, b)
-                    : saved != null
-                        ? saved
-                        : n.solve(n.snap(a), n.snap(b), profile, () -> id != request);
-          } catch (Exception e) {
-            android.util.Log.w("Ride", "route", e);
-          }
-          Network.Ride r = result;
+          Network.Ride r = !remote && saved != null ? saved : route(stops, profile, remote, id);
           runOnUiThread(
               () -> {
                 if (id != request) return;
                 if (r == null) {
-                  pins.remove(1);
                   toast(R.string.failed);
+                  undo();
+                  return;
                 }
                 if (!remote) choices[profile] = r;
                 ride = r;
@@ -519,7 +660,10 @@ public class Main extends Activity {
               map.moveCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(25.047, 121.517), 14));
             bikes = !bikes;
           }
-          if (id == R.string.hazard) mark = !mark;
+          if (id == R.string.hazard) {
+            moving = inserting = -1;
+            mark = !mark;
+          }
           if (id == R.string.online) {
             online = !online;
             reset();
@@ -549,6 +693,7 @@ public class Main extends Activity {
   }
 
   String time(int m) {
+    if (m >= 60 && m % 60 == 0) return getString(R.string.whole_hours, m / 60);
     return m < 60 ? getString(R.string.minutes, m) : getString(R.string.hours, m / 60, m % 60);
   }
 
@@ -556,63 +701,32 @@ public class Main extends Activity {
     return value > 0 ? "+" : value < 0 ? "−" : "";
   }
 
-  void compare() {
-    Network.Ride selected = ride;
-    LinearLayout rows = new LinearLayout(this);
-    rows.setOrientation(LinearLayout.VERTICAL);
-    int pad = dp(20);
-    rows.setPadding(pad, dp(10), pad, 0);
-    AlertDialog dialog =
-        new AlertDialog.Builder(this)
-            .setTitle(R.string.compareTitle)
-            .setNegativeButton(android.R.string.cancel, null)
-            .create();
-    TextView[] labels = new TextView[3];
-    for (int i = 0; i < 3; i++) {
-      int k = i;
-      TextView name =
-          text(array(R.array.profiles)[i] + (i == mode ? "  ✓" : ""), 15, i == mode ? accent : ink);
-      name.setGravity(Gravity.START);
-      name.setPadding(0, dp(10), 0, 0);
-      rows.addView(name);
-      TextView t = labels[i] = text(getString(R.string.routing), 14, ink);
-      t.setGravity(Gravity.START);
-      t.setPadding(0, dp(3), 0, dp(8));
-      rows.addView(t);
-      View.OnClickListener pick =
-          v -> {
-            if (choices[k] != null) {
-              dialog.dismiss();
-              mode = k;
-              calculate();
-            }
-          };
-      t.setOnClickListener(pick);
-      name.setOnClickListener(pick);
+  boolean expanded;
+  int pending = -1;
+
+  void switchProfile(int k) {
+    if (ride == null) {
+      if (mode != k) {
+        mode = k;
+        calculate();
+      }
+      return;
     }
-    TextView note = text(getString(R.string.estimates), 12, 0xff52616c);
-    note.setGravity(Gravity.START);
-    rows.addView(note);
-    ScrollView scroll = new ScrollView(this);
-    scroll.addView(rows);
-    dialog.setView(scroll);
-    dialog.show();
-    comparison = labels;
-    dialog.setOnDismissListener(
-        d -> {
-          if (comparison == labels) comparison = null;
-        });
-    for (int i = 0; i < 3; i++)
-      if (choices[i] != null || finished[i]) showChoice(labels[i], choices[i], selected);
+    if (choices[k] == null) {
+      pending = k;
+      return;
+    }
+    pending = -1;
+    mode = k;
+    ride = choices[k];
+    render();
   }
 
-  TextView[] comparison;
   final TextView[] profileButtons = new TextView[3];
   final boolean[] finished = new boolean[3];
 
   void alternatives(int token) {
-    Network graph = net;
-    Point a = start, b = end;
+    List<Point> stops = itinerary;
     for (int i = 0; i < 3; i++) {
       int k = i;
       finished[k] = choices[k] != null;
@@ -620,15 +734,14 @@ public class Main extends Activity {
       worker.execute(
           () -> {
             if (token != request) return;
-            Network.Ride result =
-                graph.solve(graph.snap(a), graph.snap(b), k, () -> token != request);
+            Network.Ride result = route(stops, k, false, token);
             runOnUiThread(
                 () -> {
                   if (token != request) return;
                   choices[k] = result;
                   finished[k] = true;
                   updateButton(k);
-                  if (comparison != null) showChoice(comparison[k], result, ride);
+                  if (pending == k && result != null) switchProfile(k);
                 });
           });
     }
@@ -665,53 +778,29 @@ public class Main extends Activity {
     profileButtons[k].setText(label);
   }
 
-  void showChoice(TextView t, Network.Ride r, Network.Ride selected) {
-    if (r == null) {
-      t.setText(R.string.failed);
-      return;
-    }
-    String value = summary(r) + "  ·  ↑ " + distance(r.ascent);
-    if (r != selected) {
-      double d = r.distance - selected.distance;
-      int minutes = (int) Math.ceil(r.minutes) - (int) Math.ceil(selected.minutes),
-          climb = r.ascent - selected.ascent;
-      value +=
-          "\n"
-              + sign(Math.round(d))
-              + distance(Math.abs(d))
-              + "  ·  "
-              + sign(minutes)
-              + time(Math.abs(minutes))
-              + "  ·  ↑ "
-              + sign(climb)
-              + distance(Math.abs(climb));
-    }
-    android.text.SpannableString display = new android.text.SpannableString(value);
-    int split = value.indexOf('\n');
-    if (split >= 0) {
-      display.setSpan(
-          new android.text.style.ForegroundColorSpan(0xff546775), split + 1, value.length(), 0);
-      display.setSpan(new android.text.style.RelativeSizeSpan(.92f), split + 1, value.length(), 0);
-    }
-    t.setText(display);
-  }
-
   String summary(Network.Ride r) {
     int minutes = (int) Math.ceil(r.minutes);
-    return minutes < 60
-        ? getString(R.string.summary, distance(r.distance), minutes)
-        : getString(R.string.long_summary, distance(r.distance), minutes / 60, minutes % 60);
+    return distance(r.distance)
+        + " · "
+        + time(minutes)
+        + (online ? "" : " · ↑ " + distance(r.ascent));
+  }
+
+  void drawPins(Point preview) {
+    List<Feature> dots = new ArrayList<>();
+    for (int i = 0; i < pins.size(); i++) {
+      Feature f = Feature.fromGeometry(preview != null && i == drag ? preview : pins.get(i));
+      f.addNumberProperty("index", i == 0 ? 0 : i == pins.size() - 1 ? 1 : 2);
+      dots.add(f);
+    }
+    source("dots", dots);
   }
 
   void render() {
-    List<Feature> dots = new ArrayList<>(), flags = new ArrayList<>();
-    for (Point p : pins) {
-      Feature f = Feature.fromGeometry(p);
-      f.addNumberProperty("index", dots.size());
-      dots.add(f);
-    }
+    drawPins(null);
+    List<Feature> flags = new ArrayList<>();
     for (Point h : hazards) flags.add(Feature.fromGeometry(h));
-    source("dots", dots);
+
     source("hazards", flags);
     source("bikes", bikes ? stations : Collections.emptyList());
     source("route", ride == null ? Collections.emptyList() : ride.lines);
@@ -730,31 +819,47 @@ public class Main extends Activity {
         ride != null
             ? summary(ride)
             : getString(
-                pins.size() == 2
+                pins.size() >= 2
                     ? R.string.routing
                     : net == null
                         ? R.string.loading
                         : pins.isEmpty() ? R.string.start : R.string.finish);
+    if (moving >= 0 || inserting >= 0) heading = getString(R.string.place_stop);
     TextView label = text(mark ? getString(R.string.mark) : heading, 17, ink);
     label.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
     label.setPadding(dp(6), 0, 0, 0);
+    if (ride != null && !online && !mark && moving < 0 && inserting < 0) {
+      label.append(expanded ? "  ▴" : "  ▾");
+      label.setMaxLines(1);
+      label.setHorizontallyScrolling(false);
+      label.setAutoSizeTextTypeUniformWithConfiguration(
+          10, 17, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+      label.setOnClickListener(
+          v -> {
+            expanded = !expanded;
+            render();
+            sheet.post(() -> map.scrollBy(0, dp(expanded ? -94 : 94)));
+          });
+      label.setContentDescription(
+          heading + " " + getString(expanded ? R.string.collapse : R.string.expand));
+    }
     flex(title, label, 48);
     if (mark || !pins.isEmpty()) {
-      if (pins.size() == 2 && !mark)
+      if (pins.size() >= 2 && !mark && moving < 0 && inserting < 0)
         action(
             title,
             "↶",
             R.string.undo,
             v -> {
-              pins.remove(1);
-              calculate();
+              undo();
             });
-      if (pins.size() == 2 && !mark)
+      if (pins.size() >= 2 && !mark && moving < 0 && inserting < 0)
         action(
             title,
             "⇄",
             R.string.reverse,
             v -> {
+              saveEdit();
               Collections.reverse(pins);
               calculate();
             });
@@ -763,6 +868,11 @@ public class Main extends Activity {
           "×",
           R.string.clear,
           v -> {
+            if (moving >= 0 || inserting >= 0) {
+              moving = inserting = -1;
+              render();
+              return;
+            }
             if (mark) {
               mark = false;
               render();
@@ -785,8 +895,7 @@ public class Main extends Activity {
             button(
                 array(R.array.profiles)[i],
                 v -> {
-                  mode = k;
-                  calculate();
+                  switchProfile(k);
                 });
         t.setPadding(0, 0, 0, 0);
         t.setTextSize(14);
@@ -827,16 +936,7 @@ public class Main extends Activity {
           bar.addView(
               part, new LinearLayout.LayoutParams(0, -1, (float) (ride.totals[i] / ride.distance)));
         }
-        TextView detail =
-            button(getString(R.string.exposure, distance(ride.totals[4])) + "   ›", v -> details());
-        LinearLayout actions = row();
-        detail.setTextSize(13);
-        detail.setPadding(0, 0, 0, 0);
-        actions.addView(detail, new LinearLayout.LayoutParams(0, dp(46), 1));
-        TextView compare = button(getString(R.string.compare), v -> compare());
-        compare.setTextColor(accent);
-        actions.addView(compare, -2, dp(46));
-        sheet.addView(actions);
+        if (expanded) showElevation();
       }
     } else
       sheet.addView(
@@ -848,6 +948,22 @@ public class Main extends Activity {
               }),
           -1,
           dp(44));
+  }
+
+  void showElevation() {
+    int peak = 0;
+    for (double[] point : ride.profile) peak = Math.max(peak, (int) point[1]);
+    TextView elevation = text(getString(R.string.elevation, peak), 13, ink);
+    elevation.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+    sheet.addView(elevation, -1, dp(32));
+    sheet.addView(new ProfileView(this, ride), -1, dp(108));
+    TextView stats =
+        text(
+            getString(R.string.trip_stats, pins.size(), ride.turns, ride.difficult, ride.crossings),
+            13,
+            ink);
+    stats.setOnClickListener(v -> details());
+    sheet.addView(stats, -1, dp(48));
   }
 
   void action(LinearLayout l, String symbol, int id, View.OnClickListener f) {
@@ -885,12 +1001,21 @@ public class Main extends Activity {
   }
 
   public void onBackPressed() {
+    if (expanded && ride != null && moving < 0 && inserting < 0 && !mark) {
+      expanded = false;
+      render();
+      return;
+    }
+    if (moving >= 0 || inserting >= 0) {
+      moving = inserting = -1;
+      render();
+      return;
+    }
     if (mark) {
       mark = false;
       render();
     } else if (!pins.isEmpty()) {
-      pins.remove(pins.size() - 1);
-      calculate();
+      undo();
     } else super.onBackPressed();
   }
 

@@ -25,8 +25,6 @@
   <string name="undo">復原</string>
   <string name="reverse">反向</string>
   <string name="clear">清除路線</string>
-  <string name="summary">%1$s   ·   %2$d 分鐘</string>
-  <string name="exposure">高壓力路段 %1$s</string>
   <string name="breakdown">%1$s   %2$s   ·   %3$.1f%%</string>
   <string name="online">線上導航</string>
   <string-array name="directions">
@@ -54,14 +52,20 @@
   <string name="permission">請在 Android 設定中允許 Taiwan Ride 安裝更新，再返回應用程式。</string>
   <string name="settings">開啟設定</string>
   <string name="install">安裝更新</string>
-  <string name="long_summary">%1$s · %2$d時%3$02d分</string>
   <string name="routing">規劃路線中…</string>
   <string name="retry">重新載入路網</string>
   <string name="km">公里</string>
   <string name="metres">公尺</string>
   <string name="minutes">%1$d 分鐘</string>
   <string name="hours">%1$d時%2$02d分</string>
-  <string name="compare">比較</string>
-  <string name="compareTitle">路線比較</string>
-  <string name="estimates">差異以目前路線為準。↑ 表示預估總爬升。時間以時速 15 公里計算。點選路線即可切換。</string>
+  <string name="whole_hours">%1$d時</string>
+  <string name="stop">停靠點 %1$d</string>
+  <string name="move_stop">移動停靠點</string>
+  <string name="delete_stop">移除停靠點</string>
+  <string name="place_stop">點選停靠點的新位置</string>
+  <string name="duplicate">請選擇其他道路位置</string>
+  <string name="elevation">海拔 · 最高點 %1$d 公尺</string>
+  <string name="trip_stats">%1$d 個停靠點 · %2$d 次轉彎\n%3$d 個複雜路口 · %4$d 次穿越繁忙道路</string>
+  <string name="collapse">收合路線</string>
+  <string name="expand">顯示海拔與詳情</string>
 </resources>
