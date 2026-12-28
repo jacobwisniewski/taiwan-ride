@@ -446,10 +446,16 @@ public class Main extends Activity {
                         for (Feature f : r.lines)
                           for (Point p : ((LineString) f.geometry()).coordinates())
                             bounds.include(coord(p));
-                        map.easeCamera(
-                            CameraUpdateFactory.newLatLngBounds(
-                                bounds.build(), dp(40), dp(96), dp(40), dp(138)),
-                            350);
+                        CameraPosition fit =
+                            map.getCameraForLatLngBounds(
+                                bounds.build(), new int[] {dp(40), dp(96), dp(40), dp(138)});
+                        if (fit != null)
+                          map.easeCamera(
+                              CameraUpdateFactory.newCameraPosition(
+                                  new CameraPosition.Builder(fit)
+                                      .zoom(Math.min(17, fit.zoom - .85))
+                                      .build()),
+                              350);
                       });
               });
         });
