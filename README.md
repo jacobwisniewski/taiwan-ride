@@ -23,3 +23,9 @@ Use JDK 17 and Android SDK 35. Run `./gradlew testDebugUnitTest` and `./gradlew 
 ## Data
 
 Road extracts and derived databases © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The city files contain the derived databases. To refresh, create an empty directory, run `python3 scripts/download.py DIRECTORY` and then `python3 scripts/pack.py DIRECTORY`. Check each download before release. Taipei station locations come from [Taipei YouBike](https://tcgbusfs.blob.core.windows.net/dotapp/youbike/v2/youbike_immediate.json).
+
+## In-app updates
+
+Install the signed TaiwanRide.apk from [the latest release](https://github.com/jacobwisniewski/taiwan-ride/releases/latest). Release builds check GitHub when the app resumes, six hours after the last successful check. Use **⋮ → Check for updates** at any time. Choose Download to fetch the APK. Android can ask you to allow installs from Taiwan Ride before it displays the installation prompt.
+
+The updater checks the release URL, size, SHA-256 digest, package name, version and signing certificate. Debug builds use a different signing key and cannot install production updates.

@@ -35,6 +35,7 @@ public class Main extends Activity {
     out.putStringArrayList("pins", saved);
   }
 
+  final Updates updates = new Updates(this);
   MapView view;
   MapLibreMap map;
   Style style;
@@ -464,10 +465,11 @@ public class Main extends Activity {
           R.string.bikes,
           R.string.hazard,
           R.string.online,
-          R.string.about
+          R.string.about,
+          R.string.updates
         }) {
       MenuItem item = menu.getMenu().add(0, id, 0, id);
-      if (id != R.string.about && id != R.string.hazard)
+      if (id != R.string.updates && id != R.string.about && id != R.string.hazard)
         item.setCheckable(true)
             .setChecked(
                 id == R.string.roads
@@ -493,6 +495,10 @@ public class Main extends Activity {
           if (id == R.string.online) {
             online = !online;
             reset();
+          }
+          if (id == R.string.updates) {
+            updates.check(true);
+            return true;
           }
           if (id == R.string.about)
             new AlertDialog.Builder(this)
@@ -674,9 +680,15 @@ public class Main extends Activity {
     view.onStart();
   }
 
+  public void onWindowFocusChanged(boolean focused) {
+    super.onWindowFocusChanged(focused);
+    if (focused && updates.offered != null && !updates.visible && !updates.busy) updates.prompt();
+  }
+
   protected void onResume() {
     super.onResume();
     view.onResume();
+    updates.resume();
   }
 
   protected void onPause() {
@@ -692,6 +704,7 @@ public class Main extends Activity {
   protected void onDestroy() {
     epoch++;
     request++;
+    updates.close();
     worker.shutdownNow();
     view.onDestroy();
     super.onDestroy();

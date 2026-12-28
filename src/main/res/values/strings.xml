@@ -48,4 +48,17 @@
   <string name="step">%1$s  %2$s  ·  %3$d m</string>
   <string name="about">Stress estimates</string>
   <string name="help">Estimates use road type, lane count and speed limits. They exclude live traffic, junctions and your hazard pins. Low stress favours quieter roads but can include busy sections.</string>
+  <string name="updates">Check for updates</string>
+  <string name="checking">Checking for updates…</string>
+  <string name="current">Taiwan Ride %1$s is up to date.</string>
+  <string name="available">Taiwan Ride %1$s is available</string>
+  <string name="download">Download · %1$d MB</string>
+  <string name="later">Later</string>
+  <string name="downloading">Downloading update…</string>
+  <string name="update_error">Could not check for updates. Try again later.</string>
+  <string name="download_error">Could not download or verify the update. Try again.</string>
+  <string name="install_error">Android could not start the installer.</string>
+  <string name="permission">Allow Taiwan Ride to install updates in Android settings. Then return to the app.</string>
+  <string name="settings">Open settings</string>
+  <string name="install">Install update</string>
 </resources>

@@ -48,4 +48,17 @@
   <string name="step">%1$s  %2$s  ·  %3$d 公尺</string>
   <string name="about">壓力估算</string>
   <string name="help">依道路類型、車道數及速限估算，不包含即時車流、路口及個人標記。低壓力路線仍可能包含繁忙路段。</string>
+  <string name="updates">檢查更新</string>
+  <string name="checking">正在檢查更新…</string>
+  <string name="current">Taiwan Ride %1$s 已是最新版本。</string>
+  <string name="available">Taiwan Ride %1$s 可更新</string>
+  <string name="download">下載 · %1$d MB</string>
+  <string name="later">稍後</string>
+  <string name="downloading">正在下載更新…</string>
+  <string name="update_error">無法檢查更新，請稍後再試。</string>
+  <string name="download_error">無法下載或驗證更新，請再試一次。</string>
+  <string name="install_error">無法啟動 Android 安裝程式。</string>
+  <string name="permission">請在 Android 設定中允許 Taiwan Ride 安裝更新，再返回應用程式。</string>
+  <string name="settings">開啟設定</string>
+  <string name="install">安裝更新</string>
 </resources>
