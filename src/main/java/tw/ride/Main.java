@@ -393,12 +393,15 @@ public class Main extends Activity {
     Network.Ride saved = choices[profile];
     worker.execute(
         () -> {
+          if (id != request) return;
           Network.Ride result = null;
           try {
             result =
                 remote
                     ? directions(a, b)
-                    : saved != null ? saved : n.solve(n.snap(a), n.snap(b), profile);
+                    : saved != null
+                        ? saved
+                        : n.solve(n.snap(a), n.snap(b), profile, () -> id != request);
           } catch (Exception e) {
             android.util.Log.w("Ride", "route", e);
           }
@@ -412,6 +415,7 @@ public class Main extends Activity {
                 }
                 if (!remote) choices[profile] = r;
                 ride = r;
+                if (!remote && r != null) alternatives(id);
                 render();
                 if (r != null)
                   sheet.post(
@@ -554,7 +558,6 @@ public class Main extends Activity {
 
   void compare() {
     Network.Ride selected = ride;
-    int token = request;
     LinearLayout rows = new LinearLayout(this);
     rows.setOrientation(LinearLayout.VERTICAL);
     int pad = dp(20);
@@ -594,29 +597,72 @@ public class Main extends Activity {
     scroll.addView(rows);
     dialog.setView(scroll);
     dialog.show();
-    java.util.concurrent.atomic.AtomicBoolean closed =
-        new java.util.concurrent.atomic.AtomicBoolean();
-    dialog.setOnDismissListener(d -> closed.set(true));
+    comparison = labels;
+    dialog.setOnDismissListener(
+        d -> {
+          if (comparison == labels) comparison = null;
+        });
+    for (int i = 0; i < 3; i++)
+      if (choices[i] != null || finished[i]) showChoice(labels[i], choices[i], selected);
+  }
+
+  TextView[] comparison;
+  final TextView[] profileButtons = new TextView[3];
+  final boolean[] finished = new boolean[3];
+
+  void alternatives(int token) {
+    Network graph = net;
+    Point a = start, b = end;
     for (int i = 0; i < 3; i++) {
       int k = i;
-      if (choices[k] != null) {
-        showChoice(labels[k], choices[k], selected);
-        continue;
-      }
-      Network graph = net;
-      Point a = start, b = end;
+      finished[k] = choices[k] != null;
+      if (finished[k]) continue;
       worker.execute(
           () -> {
-            if (token != request || closed.get()) return;
-            Network.Ride result = graph.solve(graph.snap(a), graph.snap(b), k);
+            if (token != request) return;
+            Network.Ride result =
+                graph.solve(graph.snap(a), graph.snap(b), k, () -> token != request);
             runOnUiThread(
                 () -> {
                   if (token != request) return;
                   choices[k] = result;
-                  if (dialog.isShowing()) showChoice(labels[k], result, selected);
+                  finished[k] = true;
+                  updateButton(k);
+                  if (comparison != null) showChoice(comparison[k], result, ride);
                 });
           });
     }
+  }
+
+  void updateButton(int k) {
+    String title = array(R.array.profiles)[k];
+    Network.Ride option = choices[k];
+    String metrics;
+    if (option == null) metrics = finished[k] ? "—" : "…";
+    else {
+      boolean active = k == mode;
+      int min = (int) Math.ceil(option.minutes) - (active ? 0 : (int) Math.ceil(ride.minutes));
+      double d = option.distance - (active ? 0 : ride.distance);
+      int gain = option.ascent - (active ? 0 : ride.ascent);
+      metrics =
+          (active ? "" : sign(min))
+              + time(Math.abs(min))
+              + "\n"
+              + (active ? "" : sign(Math.round(d)))
+              + distance(Math.abs(d))
+              + "\n↑ "
+              + (active ? "" : sign(gain))
+              + distance(Math.abs(gain));
+    }
+    android.text.SpannableString label = new android.text.SpannableString(title + "\n" + metrics);
+    label.setSpan(
+        new android.text.style.RelativeSizeSpan(.87f), title.length() + 1, label.length(), 0);
+    label.setSpan(
+        new android.text.style.ForegroundColorSpan(k == mode ? 0xffe0fff5 : 0xff495d68),
+        title.length() + 1,
+        label.length(),
+        0);
+    profileButtons[k].setText(label);
   }
 
   void showChoice(TextView t, Network.Ride r, Network.Ride selected) {
@@ -731,7 +777,8 @@ public class Main extends Activity {
     if (!online) {
       LinearLayout tabs = row();
       tabs.setBackground(bg(0xffedf1f2, 18));
-      sheet.addView(tabs, -1, dp(42));
+      int height = ride == null ? 42 : 92;
+      sheet.addView(tabs, -1, dp(height));
       for (int i = 0; i < 3; i++) {
         int k = i;
         TextView t =
@@ -746,7 +793,16 @@ public class Main extends Activity {
         t.setSelected(i == mode);
         t.setBackground(bg(i == mode ? accent : 0, 18));
         t.setTextColor(i == mode ? -1 : ink);
-        flex(tabs, t, 42);
+        profileButtons[i] = t;
+        if (ride != null) {
+          t.setMaxLines(4);
+          t.setSingleLine(false);
+          t.setGravity(Gravity.CENTER);
+          t.setAutoSizeTextTypeUniformWithConfiguration(
+              10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+          updateButton(i);
+        }
+        flex(tabs, t, height);
       }
       if (roads || ride != null) {
         LinearLayout key = row();

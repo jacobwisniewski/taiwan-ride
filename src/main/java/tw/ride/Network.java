@@ -253,6 +253,10 @@ final class Network {
   // A state is the directed edge used to reach a junction. Two approaches can
   // have different allowed exits and costs even when they end at the same point.
   Ride solve(int a, int b, int mode) {
+    return solve(a, b, mode, () -> false);
+  }
+
+  Ride solve(int a, int b, int mode, java.util.function.BooleanSupplier cancelled) {
     if (a < 0 || b < 0 || a == b) return null;
     int size = first(count);
     float[] costs = new float[size];
@@ -266,6 +270,7 @@ final class Network {
       queue.add(new Entry(j, costs[j], estimate(v, b)));
     }
     while (!queue.isEmpty()) {
+      if (cancelled.getAsBoolean()) return null;
       Entry cur = queue.poll();
       int in = cur.id, u = to(in);
       if (cur.cost > costs[in]) continue;

@@ -36,6 +36,6 @@ The updater checks the release URL, size, SHA-256 digest, package name, version 
 
 ## Compare rides
 
-Tap Compare after planning an offline ride. Each alternative shows distance, riding time and estimated total ascent. The second line shows changes from the selected route. Distances above 1,000 m use kilometres. Riding time uses a fixed 15 km/h and does not account for climbing.
+After planning an offline ride, the selected button shows totals and the other buttons show signed differences. Tap Compare for the full breakdown. Each alternative shows distance, riding time and estimated total ascent. The second line shows changes from the selected route. Distances above 1,000 m use kilometres. Riding time uses a fixed 15 km/h and does not account for climbing.
 
 Elevation samples come from [Mapzen Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), with global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey and ETOPO1 data from NOAA. See [source credits](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Run `python3 scripts/elevation.py` after rebuilding the road pack. The script interpolates zoom 11 heights at road vertices. A 5 m reversal threshold reduces noise. Terrain elevations may differ from road elevations, especially on bridges, near cliffs and in tunnels.
