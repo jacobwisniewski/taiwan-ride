@@ -4,8 +4,11 @@ public class Main extends android.app.Activity {
  public void onCreate(android.os.Bundle state){
  super.onCreate(state);
  WebView w=new WebView(this);
- w.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
- setContentView(w);
+ android.widget.FrameLayout frame=new android.widget.FrameLayout(this);
+ frame.addView(w);
+ frame.setBackgroundColor(0xff172128);
+ frame.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
+ setContentView(frame);
  w.getSettings().setJavaScriptEnabled(true);
  w.getSettings().setDomStorageEnabled(true);
  w.setWebViewClient(new WebViewClient(){
