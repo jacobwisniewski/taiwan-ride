@@ -25,9 +25,9 @@
   <string name="undo">Undo</string>
   <string name="reverse">Reverse</string>
   <string name="clear">Clear route</string>
-  <string name="summary">%1$.2f km   ·   %2$d min</string>
-  <string name="exposure">%1$d m of high stress</string>
-  <string name="breakdown">%1$s   %2$d m   ·   %3$.1f%%</string>
+  <string name="summary">%1$s   ·   %2$d min</string>
+  <string name="exposure">%1$s of high stress</string>
+  <string name="breakdown">%1$s   %2$s   ·   %3$.1f%%</string>
   <string name="online">Online directions</string>
   <string-array name="directions">
     <item>Follow the road</item>
@@ -37,9 +37,9 @@
     <item>Arrive</item>
     <item>Make a U-turn</item>
   </string-array>
-  <string name="step">%1$s  %2$s  ·  %3$d m</string>
+  <string name="step">%1$s  %2$s  ·  %3$s</string>
   <string name="about">Stress estimates</string>
-  <string name="manoeuvres">Turns: %1$d\nDifficult junctions: %2$d\nBusy road crossings: %3$d\nLongest stretch without a turn: %4$.2f km</string>
+  <string name="manoeuvres">Turns: %1$d\nDifficult junctions: %2$d\nBusy road crossings: %3$d\nLongest stretch without a turn: %4$s</string>
   <string name="help">Low stress and Balanced favour fewer turns. Estimates use road tags, turn angles and mapped signals. They can miss hazards, traffic and restrictions. Personal pins do not affect routing.</string>
   <string name="updates">Check for updates</string>
   <string name="checking">Checking for updates…</string>
@@ -54,7 +54,14 @@
   <string name="permission">Allow Taiwan Ride to install updates in Android settings. Then return to the app.</string>
   <string name="settings">Open settings</string>
   <string name="install">Install update</string>
-  <string name="long_summary">%1$.1f km · %2$dh %3$02dm</string>
+  <string name="long_summary">%1$s · %2$dh %3$02dm</string>
   <string name="routing">Planning route…</string>
   <string name="retry">Retry loading roads</string>
+  <string name="km">km</string>
+  <string name="metres">m</string>
+  <string name="minutes">%1$d min</string>
+  <string name="hours">%1$dh %2$02dm</string>
+  <string name="compare">Compare</string>
+  <string name="compareTitle">Compare routes</string>
+  <string name="estimates">Changes are relative to the selected route. ↑ shows estimated climbing. Time assumes 15 km/h. Tap a route to select it.</string>
 </resources>

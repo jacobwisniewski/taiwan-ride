@@ -41,7 +41,8 @@ public class Main extends Activity {
   Style style;
   Network net;
   final ExecutorService worker = Executors.newSingleThreadExecutor();
-  int mode, epoch, request;
+  int mode, epoch;
+  volatile int request;
   boolean roads = true, base = true, bikes, mark, online;
   final List<Point> pins = new ArrayList<>(), hazards = new ArrayList<>();
   final List<Feature> stations = new ArrayList<>();
@@ -256,6 +257,7 @@ public class Main extends Activity {
                     getAssets().open("taiwan.pack"),
                     new File(getCacheDir(), "taiwan-turns-261227.bin"));
             new File(getCacheDir(), "taiwan-261227.bin").delete();
+            n.terrain = new Terrain(getAssets().open("heights.bin"), n.count);
             String overview = asset("overview.json");
             List<Feature> list = new ArrayList<>();
             {
@@ -371,20 +373,32 @@ public class Main extends Activity {
     render();
   }
 
+  Network.Ride[] choices = new Network.Ride[3];
+  Point start, end;
+
   void calculate() {
     int id = ++request;
     ride = null;
     render();
     if (pins.size() != 2) return;
     Point a = pins.get(0), b = pins.get(1);
+    if (!a.equals(start) || !b.equals(end)) {
+      choices = new Network.Ride[3];
+      start = a;
+      end = b;
+    }
     Network n = net;
     int profile = mode;
     boolean remote = online;
+    Network.Ride saved = choices[profile];
     worker.execute(
         () -> {
           Network.Ride result = null;
           try {
-            result = remote ? directions(a, b) : n.solve(n.snap(a), n.snap(b), profile);
+            result =
+                remote
+                    ? directions(a, b)
+                    : saved != null ? saved : n.solve(n.snap(a), n.snap(b), profile);
           } catch (Exception e) {
             android.util.Log.w("Ride", "route", e);
           }
@@ -396,6 +410,7 @@ public class Main extends Activity {
                   pins.remove(1);
                   toast(R.string.failed);
                 }
+                if (!remote) choices[profile] = r;
                 ride = r;
                 render();
                 if (r != null)
@@ -458,8 +473,7 @@ public class Main extends Activity {
                       ? 2
                       : turn.equals("straight") ? 3 : turn.equals("uturn") ? 5 : 0;
       r.steps +=
-          getString(
-                  R.string.step, names[k], s.optString("name"), Math.round(s.getDouble("distance")))
+          getString(R.string.step, names[k], s.optString("name"), distance(s.getDouble("distance")))
               + "\n\n";
     }
     return r;
@@ -522,11 +536,125 @@ public class Main extends Activity {
     menu.show();
   }
 
+  String distance(double m) {
+    return Terrain.distance(
+        getResources().getConfiguration().getLocales().get(0),
+        m,
+        getString(R.string.metres),
+        getString(R.string.km));
+  }
+
+  String time(int m) {
+    return m < 60 ? getString(R.string.minutes, m) : getString(R.string.hours, m / 60, m % 60);
+  }
+
+  String sign(double value) {
+    return value > 0 ? "+" : value < 0 ? "−" : "";
+  }
+
+  void compare() {
+    Network.Ride selected = ride;
+    int token = request;
+    LinearLayout rows = new LinearLayout(this);
+    rows.setOrientation(LinearLayout.VERTICAL);
+    int pad = dp(20);
+    rows.setPadding(pad, dp(10), pad, 0);
+    AlertDialog dialog =
+        new AlertDialog.Builder(this)
+            .setTitle(R.string.compareTitle)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create();
+    TextView[] labels = new TextView[3];
+    for (int i = 0; i < 3; i++) {
+      int k = i;
+      TextView name =
+          text(array(R.array.profiles)[i] + (i == mode ? "  ✓" : ""), 15, i == mode ? accent : ink);
+      name.setGravity(Gravity.START);
+      name.setPadding(0, dp(10), 0, 0);
+      rows.addView(name);
+      TextView t = labels[i] = text(getString(R.string.routing), 14, ink);
+      t.setGravity(Gravity.START);
+      t.setPadding(0, dp(3), 0, dp(8));
+      rows.addView(t);
+      View.OnClickListener pick =
+          v -> {
+            if (choices[k] != null) {
+              dialog.dismiss();
+              mode = k;
+              calculate();
+            }
+          };
+      t.setOnClickListener(pick);
+      name.setOnClickListener(pick);
+    }
+    TextView note = text(getString(R.string.estimates), 12, 0xff52616c);
+    note.setGravity(Gravity.START);
+    rows.addView(note);
+    ScrollView scroll = new ScrollView(this);
+    scroll.addView(rows);
+    dialog.setView(scroll);
+    dialog.show();
+    java.util.concurrent.atomic.AtomicBoolean closed =
+        new java.util.concurrent.atomic.AtomicBoolean();
+    dialog.setOnDismissListener(d -> closed.set(true));
+    for (int i = 0; i < 3; i++) {
+      int k = i;
+      if (choices[k] != null) {
+        showChoice(labels[k], choices[k], selected);
+        continue;
+      }
+      Network graph = net;
+      Point a = start, b = end;
+      worker.execute(
+          () -> {
+            if (token != request || closed.get()) return;
+            Network.Ride result = graph.solve(graph.snap(a), graph.snap(b), k);
+            runOnUiThread(
+                () -> {
+                  if (token != request) return;
+                  choices[k] = result;
+                  if (dialog.isShowing()) showChoice(labels[k], result, selected);
+                });
+          });
+    }
+  }
+
+  void showChoice(TextView t, Network.Ride r, Network.Ride selected) {
+    if (r == null) {
+      t.setText(R.string.failed);
+      return;
+    }
+    String value = summary(r) + "  ·  ↑ " + distance(r.ascent);
+    if (r != selected) {
+      double d = r.distance - selected.distance;
+      int minutes = (int) Math.ceil(r.minutes) - (int) Math.ceil(selected.minutes),
+          climb = r.ascent - selected.ascent;
+      value +=
+          "\n"
+              + sign(Math.round(d))
+              + distance(Math.abs(d))
+              + "  ·  "
+              + sign(minutes)
+              + time(Math.abs(minutes))
+              + "  ·  ↑ "
+              + sign(climb)
+              + distance(Math.abs(climb));
+    }
+    android.text.SpannableString display = new android.text.SpannableString(value);
+    int split = value.indexOf('\n');
+    if (split >= 0) {
+      display.setSpan(
+          new android.text.style.ForegroundColorSpan(0xff546775), split + 1, value.length(), 0);
+      display.setSpan(new android.text.style.RelativeSizeSpan(.92f), split + 1, value.length(), 0);
+    }
+    t.setText(display);
+  }
+
   String summary(Network.Ride r) {
     int minutes = (int) Math.ceil(r.minutes);
     return minutes < 60
-        ? getString(R.string.summary, r.distance / 1000, minutes)
-        : getString(R.string.long_summary, r.distance / 1000, minutes / 60, minutes % 60);
+        ? getString(R.string.summary, distance(r.distance), minutes)
+        : getString(R.string.long_summary, distance(r.distance), minutes / 60, minutes % 60);
   }
 
   void render() {
@@ -644,9 +772,15 @@ public class Main extends Activity {
               part, new LinearLayout.LayoutParams(0, -1, (float) (ride.totals[i] / ride.distance)));
         }
         TextView detail =
-            button(
-                getString(R.string.exposure, Math.round(ride.totals[4])) + "   ›", v -> details());
-        sheet.addView(detail, -1, dp(42));
+            button(getString(R.string.exposure, distance(ride.totals[4])) + "   ›", v -> details());
+        LinearLayout actions = row();
+        detail.setTextSize(13);
+        detail.setPadding(0, 0, 0, 0);
+        actions.addView(detail, new LinearLayout.LayoutParams(0, dp(46), 1));
+        TextView compare = button(getString(R.string.compare), v -> compare());
+        compare.setTextColor(accent);
+        actions.addView(compare, -2, dp(46));
+        sheet.addView(actions);
       }
     } else
       sheet.addView(
@@ -675,7 +809,7 @@ public class Main extends Activity {
                     ride.turns,
                     ride.difficult,
                     ride.crossings,
-                    ride.longest / 1000)
+                    distance(ride.longest))
                 + "\n\n"
             : "";
     if (ride != null && !online)
@@ -684,7 +818,7 @@ public class Main extends Activity {
             getString(
                     R.string.breakdown,
                     array(R.array.levels)[i - 1],
-                    Math.round(ride.totals[i]),
+                    distance(ride.totals[i]),
                     100 * ride.totals[i] / ride.distance)
                 + "\n";
     new AlertDialog.Builder(this)

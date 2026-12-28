@@ -33,3 +33,9 @@ Road extracts and derived databases © [OpenStreetMap contributors](https://www.
 Install the signed TaiwanRide.apk from [the latest release](https://github.com/jacobwisniewski/taiwan-ride/releases/latest). Release builds check GitHub when the app resumes, six hours after the last successful check. Use **⋮ → Check for updates** at any time. Choose Download to fetch the APK. Android can ask you to allow installs from Taiwan Ride before it displays the installation prompt.
 
 The updater checks the release URL, size, SHA-256 digest, package name, version and signing certificate. Debug builds use a different signing key and cannot install production updates.
+
+## Compare rides
+
+Tap Compare after planning an offline ride. Each alternative shows distance, riding time and estimated total ascent. The second line shows changes from the selected route. Distances above 1,000 m use kilometres. Riding time uses a fixed 15 km/h and does not account for climbing.
+
+Elevation samples come from [Mapzen Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), with global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey and ETOPO1 data from NOAA. See [source credits](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Run `python3 scripts/elevation.py` after rebuilding the road pack. The script interpolates zoom 11 heights at road vertices. A 5 m reversal threshold reduces noise. Terrain elevations may differ from road elevations, especially on bridges, near cliffs and in tunnels.

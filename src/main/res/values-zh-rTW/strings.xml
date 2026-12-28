@@ -25,9 +25,9 @@
   <string name="undo">復原</string>
   <string name="reverse">反向</string>
   <string name="clear">清除路線</string>
-  <string name="summary">%1$.2f 公里   ·   %2$d 分鐘</string>
-  <string name="exposure">高壓力路段 %1$d 公尺</string>
-  <string name="breakdown">%1$s   %2$d 公尺   ·   %3$.1f%%</string>
+  <string name="summary">%1$s   ·   %2$d 分鐘</string>
+  <string name="exposure">高壓力路段 %1$s</string>
+  <string name="breakdown">%1$s   %2$s   ·   %3$.1f%%</string>
   <string name="online">線上導航</string>
   <string-array name="directions">
     <item>沿路前進</item>
@@ -37,9 +37,9 @@
     <item>抵達</item>
     <item>迴轉</item>
   </string-array>
-  <string name="step">%1$s  %2$s  ·  %3$d 公尺</string>
+  <string name="step">%1$s  %2$s  ·  %3$s</string>
   <string name="about">壓力估算</string>
-  <string name="manoeuvres">轉彎：%1$d\n複雜路口：%2$d\n穿越繁忙道路：%3$d\n最長無轉彎路段：%4$.2f 公里</string>
+  <string name="manoeuvres">轉彎：%1$d\n複雜路口：%2$d\n穿越繁忙道路：%3$d\n最長無轉彎路段：%4$s</string>
   <string name="help">低壓力與平衡模式偏好較少轉彎。依道路標記、角度及號誌估算，可能遺漏危險、車流與限制。個人標記不影響路線。</string>
   <string name="updates">檢查更新</string>
   <string name="checking">正在檢查更新…</string>
@@ -54,7 +54,14 @@
   <string name="permission">請在 Android 設定中允許 Taiwan Ride 安裝更新，再返回應用程式。</string>
   <string name="settings">開啟設定</string>
   <string name="install">安裝更新</string>
-  <string name="long_summary">%1$.1f 公里 · %2$d時%3$02d分</string>
+  <string name="long_summary">%1$s · %2$d時%3$02d分</string>
   <string name="routing">規劃路線中…</string>
   <string name="retry">重新載入路網</string>
+  <string name="km">公里</string>
+  <string name="metres">公尺</string>
+  <string name="minutes">%1$d 分鐘</string>
+  <string name="hours">%1$d時%2$02d分</string>
+  <string name="compare">比較</string>
+  <string name="compareTitle">路線比較</string>
+  <string name="estimates">差異以目前路線為準。↑ 表示預估總爬升。時間以時速 15 公里計算。點選路線即可切換。</string>
 </resources>

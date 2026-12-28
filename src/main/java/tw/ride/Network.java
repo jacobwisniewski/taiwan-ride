@@ -9,6 +9,7 @@ import org.maplibre.geojson.*;
 
 final class Network {
   static final double[][] WEIGHTS = {{0, 1, 1.25, 5, 18}, {0, 1, 1.1, 1.7, 3.5}, {0, 1, 1, 1, 1}};
+  Terrain terrain;
   final IntBuffer data;
   final int count, xy, offset, edges;
   final int[] keys, starts;
@@ -137,6 +138,7 @@ final class Network {
   }
 
   static class Ride {
+    int ascent;
     List<Feature> lines = new ArrayList<>();
     double[] totals = new double[5];
     double distance, minutes, longest;
@@ -285,6 +287,7 @@ final class Network {
 
   Ride trace(int start, int last, int[] prev) {
     Ride r = new Ride();
+    Terrain.Gain gain = terrain == null ? null : new Terrain.Gain(terrain.heights.get(to(last)));
     List<Point> path = new ArrayList<>();
     int level = 0;
     double run = 0;
@@ -297,6 +300,7 @@ final class Network {
         path.add(point(v));
       }
       path.add(point(u));
+      if (gain != null) gain.add(terrain.heights.get(u));
       double d = length(u, v);
       r.totals[k] += d;
       r.distance += d;
@@ -313,6 +317,7 @@ final class Network {
     }
     r.longest = Math.max(r.longest, run);
     r.lines.add(line(path, level));
+    if (gain != null) r.ascent = gain.metres();
     r.minutes = r.distance / 250;
     return r;
   }

@@ -46,6 +46,7 @@ public class NetworkTest {
     File cache = new File("build/test-road-network");
     cache.delete();
     Network n = new Network(new FileInputStream("src/main/assets/taiwan.pack"), cache);
+    n.terrain = new Terrain(new FileInputStream("src/main/assets/heights.bin"), n.count);
     assertTrue(n.count > 4000000);
     for (double[] pair :
         new double[][] {
@@ -61,6 +62,8 @@ public class NetworkTest {
       for (int mode = 0; mode < 3; mode++) {
         Network.Ride r = n.solve(a, b, mode);
         assertNotNull(r);
+        assertTrue(r.ascent > 0);
+        System.out.println("climb " + r.ascent);
         Network.Ride base = old(n, a, b, mode);
         if (mode < 2) {
           assertTrue(r.turns <= base.turns);
