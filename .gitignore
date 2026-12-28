@@ -1,0 +1,8 @@
+.gradle/
+build/
+local.properties
+*.zip
+*.jks
+*.p12
+*.apk
+.DS_Store

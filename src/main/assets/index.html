@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <link rel="stylesheet" href="leaflet.css" /><style>
+    body {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      font: 16px system-ui;
+      color: #103f38;
+      background: #fffdf6;
+    }
+    header,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px;
+    }
+    header {
+      background: #103f38;
+      color: white;
+    }
+    b {
+      font-size: 22px;
+      margin-right: auto;
+    }
+    small {
+      font-size: 10px;
+      letter-spacing: 2px;
+      color: #cbec82;
+    }
+    button,
+    select {
+      font: bold 14px system-ui;
+      border: 0;
+      border-radius: 12px;
+      padding: 12px;
+      background: #e8efe8;
+      color: #103f38;
+    }
+    button.active,
+    select {
+      background: #caf27c;
+    }
+    #map {
+      flex: 1;
+    }
+    section {
+      padding: 16px 18px 0;
+    }
+    strong {
+      font-size: 20px;
+    }
+    p {
+      margin: 5px 0;
+      color: #56716b;
+      font-size: 13px;
+    }
+    nav button {
+      flex: 1;
+    }
+    #steps {
+      max-height: 22vh;
+      overflow: auto;
+      font-size: 14px;
+      line-height: 2;
+    }
+    .pin {
+      background: #103f38;
+      color: white;
+      border: 3px solid white;
+      border-radius: 50%;
+      text-align: center;
+      font: bold 16px/28px system-ui;
+    }
+
+    body {
+      background: white;
+      color: #192327;
+    }
+    header {
+      background: #172128;
+      padding: 10px 14px;
+    }
+    small {
+      color: #ff8956;
+    }
+    button,
+    select {
+      font-size: 13px;
+      padding: 10px;
+      background: #f1f3f4;
+      color: #273035;
+    }
+    button.active,
+    select {
+      background: #f45118;
+      color: white;
+    }
+    #map {
+      background: #f3f1eb;
+    }
+    section {
+      position: relative;
+      border-radius: 22px 22px 0 0;
+      margin-top: -1px;
+      padding: 12px 15px 0;
+      box-shadow: 0 -3px 18px #0001;
+    }
+    #profiles,
+    .key,
+    .tools {
+      display: flex;
+      gap: 5px;
+      justify-content: space-between;
+      align-items: center;
+    }
+    #profiles {
+      margin: 0 0 10px;
+    }
+    #profiles button {
+      flex: 1;
+      padding: 10px 2px;
+    }
+    .tools {
+      padding: 6px 10px;
+      font-size: 11px;
+    }
+    .tools button {
+      padding: 7px;
+      font-size: 11px;
+    }
+    .key {
+      line-height: 1.5;
+      font-size: 12px;
+    }
+    .bar {
+      display: flex;
+      margin: 9px 0;
+      height: 7px;
+      overflow: hidden;
+      border-radius: 5px;
+    }
+    nav {
+      padding: 10px;
+    }
+    nav button {
+      padding: 10px 0;
+    }
+    #status {
+      color: #61707a;
+    }
+    .legend {
+      font-size: 12px;
+      text-align: center;
+      padding: 5px;
+    }
+    #steps {
+      max-height: 17vh;
+    }
+  </style>
+  <header>
+    <b>島騎 <small>TAIWAN RIDE</small></b
+    ><select id="city">
+      <option>台北</option>
+      <option>台中</option>
+      <option>台南</option>
+      <option>高雄</option>
+      <option>花蓮</option>
+      <option>台東</option>
+    </select>
+  </header>
+  <div class="tools">
+    <button class="active" id="layer">交通壓力</button><span id="status"></span
+    ><button id="offline">關閉底圖</button>
+  </div>
+  <div id="map"></div>
+  <div class="legend">
+    <span style="color: #008557">●</span> 低　<span style="color: #1683cd"
+      >●</span
+    >
+    較低　<span style="color: #df7800">●</span> 較高　<span
+      style="color: #c32648"
+      >●</span
+    >
+    高　© OpenStreetMap
+  </div>
+  <section>
+    <div id="profiles">
+      <button id="low" class="active">低壓力</button
+      ><button id="balance">平衡</button><button id="direct">最短</button
+      ><button id="regular">線上導航</button>
+    </div>
+    <div style="float: right">
+      <button id="undo" aria-label="復原">↶</button>
+      <button id="reverse" aria-label="反向">⇄</button>
+    </div>
+    <strong id="msg"></strong>
+    <p id="hint"></p>
+    <div id="steps"></div>
+  </section>
+  <nav>
+    <button id="plan">路線</button><button id="bikes">YouBike</button
+    ><button id="warn">標記危險</button><button id="clear">重設</button>
+  </nav>
+  <script src="leaflet.js"></script>
+  <script src="stress.js"></script>
+  <script src="graph.js"></script>
+  <script src="stations.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      cities = [
+        [25.047, 121.517],
+        [24.14, 120.68],
+        [22.995, 120.21],
+        [22.63, 120.3],
+        [23.98, 121.61],
+        [22.755, 121.15],
+      ];
+    const m = L.map("map", { zoomControl: false, preferCanvas: true }).setView(
+        cities[0],
+        14,
+      ),
+      route = L.layerGroup().addTo(m),
+      bike = L.layerGroup(),
+      danger = L.layerGroup().addTo(m);
+    const tiles = L.tileLayer(
+      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      {
+        maxZoom: 19,
+        attribution:
+          '© <a href="https://openstreetmap.org/copyright">OpenStreetMap</a> · OSRM',
+      },
+    ).addTo(m);
+    let points = [],
+      notes = JSON.parse(localStorage.notes || "[]"),
+      editing = false,
+      version = 0;
+    function say(a, b) {
+      $("msg").textContent = a;
+      $("hint").textContent = b;
+    }
+    function mode(on) {
+      editing = on;
+      $("warn").classList.toggle("active", on);
+      $("plan").classList.toggle("active", !on);
+    }
+    function reset() {
+      version++;
+      mode(false);
+      route.clearLayers();
+      points = [];
+      if (typeof window.paint === "function") paint();
+      $("steps").replaceChildren();
+      say("選擇起點", "在彩色路網點選起點與終點。壓力為估算值。");
+    }
+    function draw() {
+      danger.clearLayers();
+      localStorage.notes = JSON.stringify(notes);
+      notes.forEach((p, i) => {
+        const del = document.createElement("button");
+        del.textContent = "移除危險標記";
+        del.onclick = () => {
+          notes.splice(i, 1);
+          draw();
+        };
+        L.circleMarker(p, {
+          color: "white",
+          fillColor: "#df502c",
+          fillOpacity: 1,
+          radius: 10,
+        })
+          .bindPopup(del)
+          .addTo(danger);
+      });
+    }
+    draw();
+    reset();
+    $("clear").onclick = reset;
+    $("plan").onclick = reset;
+    $("warn").onclick = () => {
+      reset();
+      mode(true);
+      say("標記危險地點", "點地圖新增標記。只有此裝置可以看到。點標記可移除。");
+    };
+    $("city").onchange = (e) => {
+      reset();
+      m.setView(cities[e.target.selectedIndex], 14);
+      switchCity();
+      bike.remove();
+      $("bikes").classList.remove("active");
+    };
+    $("bikes").onclick = () => {
+      if (m.hasLayer(bike)) bike.remove();
+      else {
+        if ($("city").selectedIndex) {
+          $("city").selectedIndex = 0;
+          $("city").onchange({ target: $("city") });
+        }
+        if (!bike.getLayers().length)
+          for (const [x, y, n] of stations) {
+            const t = document.createElement("span");
+            t.textContent = "YouBike · " + n;
+            L.circleMarker([x, y], {
+              radius: 5,
+              color: "white",
+              weight: 1,
+              fillColor: "#007963",
+              fillOpacity: 1,
+            })
+              .bindPopup(t)
+              .addTo(bike);
+          }
+        bike.addTo(m);
+      }
+      $("bikes").classList.toggle("active", m.hasLayer(bike));
+    };
+    m.on("click", async ({ latlng: p }) => {
+      if (editing) {
+        notes.push([p.lat, p.lng]);
+        draw();
+        return;
+      }
+      if (points.length === 2) reset();
+      if (profile < 3 && network) {
+        const idx = network.snap([p.lat, p.lng]);
+        if (idx < 0)
+          return say("超出離線範圍", "請點選彩色道路，或切換線上導航。");
+        p = L.latLng(network.nodes[idx]);
+      }
+      points.push(p);
+      L.marker(p, {
+        icon: L.divIcon({
+          className: "pin",
+          html: points.length === 1 ? "A" : "B",
+          iconSize: [28, 28],
+        }),
+      }).addTo(route);
+      if (points.length === 1)
+        return say("選擇終點", "再點一下地圖，規劃自行車路線。");
+      await calculate();
+    });
+    async function calculate() {
+      const id = ++version;
+      say("規劃中…", "自行車路線");
+      try {
+        if (profile < 3)
+          return network
+            ? localRoute()
+            : say("無離線資料", "請稍候或選擇線上導航。");
+        const r = await fetch(
+          "https://routing.openstreetmap.de/routed-bike/route/v1/driving/" +
+            points.map((q) => q.lng + "," + q.lat).join(";") +
+            "?overview=full&geometries=geojson&steps=true",
+          { signal: AbortSignal.timeout(15000) },
+        );
+        const data = await r.json();
+        if (id !== version) return;
+        const a = data.routes[0],
+          line = L.geoJSON(a.geometry, { color: "#503ada", weight: 6 }).addTo(
+            route,
+          );
+        m.fitBounds(line.getBounds(), { padding: [32, 32], maxZoom: 17 });
+        say(
+          (a.distance / 1000).toFixed(1) +
+            " km · " +
+            Math.ceil(a.duration / 60) +
+            " 分鐘",
+          "預估時間。路線未避開個人危險標記。",
+        );
+        const turns = {
+          left: "左轉",
+          right: "右轉",
+          straight: "直行",
+          "slight left": "靠左",
+          "slight right": "靠右",
+          "sharp left": "向左急轉",
+          "sharp right": "向右急轉",
+          uturn: "迴轉",
+        };
+        for (const s of a.legs[0].steps) {
+          const el = document.createElement("div"),
+            v = s.maneuver;
+          el.textContent =
+            (v.type === "depart"
+              ? "出發"
+              : v.type === "arrive"
+                ? "抵達"
+                : turns[v.modifier] || "繼續") +
+            " " +
+            s.name +
+            " · " +
+            Math.round(s.distance) +
+            " m";
+          $("steps").append(el);
+        }
+      } catch {
+        if (id === version)
+          say("無法取得路線", "請檢查網路，點地圖重新選擇起點。");
+      }
+    }
+    const profiles = ["low", "balance", "direct", "regular"];
+    for (const name of profiles)
+      $(name).onclick = () => {
+        if ($(name).classList.contains("active")) return;
+        profile = profiles.indexOf(name);
+        for (const n of profiles) $(n).classList.toggle("active", n === name);
+        if (points.length === 2) {
+          route.eachLayer((layer) => {
+            if (!(layer instanceof L.Marker)) route.removeLayer(layer);
+          });
+          $("steps").replaceChildren();
+          calculate();
+        }
+      };
+  </script>
+  <script src="local.js"></script>
+</html>
