@@ -321,7 +321,10 @@ final class Network {
     for (int j = last; j >= 0; j = prev[j]) {
       int i = prev[j], v = to(j), u = i < 0 ? start : to(i), k = level(j);
       if (level != k) {
-        if (level != 0) r.lines.add(line(path, level));
+        if (level != 0) {
+          Collections.reverse(path);
+          r.lines.add(line(path, level));
+        }
         level = k;
         path = new ArrayList<>();
         path.add(point(v));
@@ -344,7 +347,9 @@ final class Network {
       if ((flags & HARD) != 0) r.difficult++;
     }
     r.longest = Math.max(r.longest, run);
+    Collections.reverse(path);
     r.lines.add(line(path, level));
+    Collections.reverse(r.lines);
     if (gain != null) r.ascent = gain.metres();
     Collections.reverse(r.profile);
     for (double[] sample : r.profile) sample[0] = r.distance - sample[0];

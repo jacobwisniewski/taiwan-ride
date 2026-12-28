@@ -39,3 +39,9 @@ The updater checks the release URL, size, SHA-256 digest, package name, version 
 After planning an offline ride, the selected button shows totals and the other buttons show signed differences. Tap the distance, time and ascent heading to expand the elevation profile and trip statistics. Tap again to collapse. Each alternative shows the differences in riding time, distance and estimated total ascent. Distances above 1,000 m use kilometres. Riding time uses a fixed 15 km/h and does not account for climbing.
 
 Elevation samples come from [Mapzen Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), with global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey and ETOPO1 data from NOAA. See [source credits](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Run `python3 scripts/elevation.py` after rebuilding the road pack. The script interpolates zoom 11 heights at road vertices. A 5 m reversal threshold reduces noise. Terrain elevations may differ from road elevations, especially on bridges, near cliffs and in tunnels.
+
+## Garmin course export
+
+Plan a ride, select the desired profile and choose **⋮ → Export GPX**. Save the file, then select **Open GPX → Connect**. In Garmin Connect, choose a cycling course type, save the course and use **Send to Device**. If Connect is unavailable, [import the saved file on Garmin Connect Web](https://support.garmin.com/en-US/?faq=wKuZXCaZRP4mWPX5aRz5h5).
+
+The GPX 1.1 file contains one track in travel order. Offline tracks include terrain elevations. Online directions export geometry only. The file has no fabricated timestamps or turn instructions.

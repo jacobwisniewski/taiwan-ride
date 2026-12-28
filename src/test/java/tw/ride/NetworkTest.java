@@ -62,6 +62,19 @@ public class NetworkTest {
       for (int mode = 0; mode < 3; mode++) {
         Network.Ride r = n.solve(a, b, mode);
         assertNotNull(r);
+        if (pair[0] == 121.51) {
+          org.w3c.dom.NodeList pts = GpxTest.track(r);
+          assertEquals(r.profile.size(), pts.getLength());
+          assertEquals(
+              n.point(a).longitude(),
+              Double.parseDouble(((org.w3c.dom.Element) pts.item(0)).getAttribute("lon")),
+              1e-7);
+          assertEquals(
+              n.point(b).latitude(),
+              Double.parseDouble(
+                  ((org.w3c.dom.Element) pts.item(pts.getLength() - 1)).getAttribute("lat")),
+              1e-7);
+        }
         assertTrue(r.ascent > 0);
         System.out.println("climb " + r.ascent);
         Network.Ride base = old(n, a, b, mode);

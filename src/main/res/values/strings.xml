@@ -68,4 +68,9 @@
   <string name="trip_stats">%1$d stops · %2$d turns\n%3$d difficult junctions · %4$d busy crossings</string>
   <string name="collapse">Show compact route</string>
   <string name="expand">Show elevation and details</string>
+  <string name="export_gpx">Export GPX</string>
+  <string name="gpx_saved">GPX saved</string>
+  <string name="gpx_open">Open GPX</string>
+  <string name="gpx_error">Could not save the GPX file. Try another folder.</string>
+  <string name="gpx_info">Choose Connect to import this course into Garmin Connect. Save the course, then select Send to Device.</string>
 </resources>

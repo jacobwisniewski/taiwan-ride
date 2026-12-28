@@ -68,4 +68,9 @@
   <string name="trip_stats">%1$d 個停靠點 · %2$d 次轉彎\n%3$d 個複雜路口 · %4$d 次穿越繁忙道路</string>
   <string name="collapse">收合路線</string>
   <string name="expand">顯示海拔與詳情</string>
+  <string name="export_gpx">匯出 GPX</string>
+  <string name="gpx_saved">GPX 已儲存</string>
+  <string name="gpx_open">開啟 GPX</string>
+  <string name="gpx_error">無法儲存 GPX，請選擇其他資料夾。</string>
+  <string name="gpx_info">選擇 Connect 將路線匯入 Garmin Connect。儲存路線後，選擇傳送至裝置。</string>
 </resources>

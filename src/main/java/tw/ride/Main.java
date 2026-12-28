@@ -3,7 +3,9 @@ package tw.ride;
 import static org.maplibre.android.style.layers.PropertyFactory.*;
 
 import android.app.*;
+import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.*;
 import android.widget.*;
@@ -26,6 +28,7 @@ public class Main extends Activity {
   @Override
   protected void onSaveInstanceState(Bundle out) {
     super.onSaveInstanceState(out);
+    if (pickerOpen) out.putString("gpx", pendingGpx);
     out.putBoolean("expanded", expanded);
     out.putInt("profile", mode);
     out.putBoolean("remote", online);
@@ -126,6 +129,10 @@ public class Main extends Activity {
   @Override
   public void onCreate(Bundle state) {
     super.onCreate(state);
+    if (state != null) {
+      pendingGpx = state.getString("gpx");
+      pickerOpen = pendingGpx != null;
+    }
     restore = state;
     MapLibre.getInstance(this);
 
@@ -624,8 +631,111 @@ public class Main extends Activity {
     return r;
   }
 
+  static final int SAVE_GPX = 73;
+  String pendingGpx;
+  boolean pickerOpen;
+
+  void exportTrack() {
+    Network.Ride selected = ride;
+    if (selected == null || pendingGpx != null) return;
+    pendingGpx = "ride-" + UUID.randomUUID() + ".gpx";
+    File file = new File(getCacheDir(), pendingGpx);
+    String name = "Taiwan Ride " + distance(selected.distance) + ".gpx";
+    drawing.execute(
+        () -> {
+          try {
+            try (OutputStream out = new FileOutputStream(file)) {
+              Gpx.write(selected, out);
+            }
+            runOnUiThread(
+                () -> {
+                  if (isDestroyed() || isFinishing()) {
+                    file.delete();
+                    return;
+                  }
+                  try {
+                    pickerOpen = true;
+                    startActivityForResult(
+                        new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType(Gpx.MIME)
+                            .putExtra(Intent.EXTRA_TITLE, name),
+                        SAVE_GPX);
+                  } catch (RuntimeException ex) {
+                    file.delete();
+                    pendingGpx = null;
+                    toast(R.string.gpx_error);
+                  }
+                });
+          } catch (IOException ex) {
+            file.delete();
+            runOnUiThread(
+                () -> {
+                  pendingGpx = null;
+                  toast(R.string.gpx_error);
+                });
+          }
+        });
+  }
+
+  @Override
+  protected void onActivityResult(int code, int result, Intent data) {
+    super.onActivityResult(code, result, data);
+    if (code != SAVE_GPX || pendingGpx == null) return;
+    pickerOpen = false;
+    File file = new File(getCacheDir(), pendingGpx);
+    pendingGpx = null;
+    if (result != RESULT_OK || data == null || data.getData() == null) {
+      file.delete();
+      return;
+    }
+    Uri uri = data.getData();
+    drawing.execute(
+        () -> {
+          try {
+            try (InputStream in = new FileInputStream(file);
+                OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+              if (out == null) throw new IOException();
+              byte[] buffer = new byte[32768];
+              for (int n; (n = in.read(buffer)) != -1; ) out.write(buffer, 0, n);
+            }
+            runOnUiThread(
+                () -> {
+                  if (isDestroyed() || isFinishing()) return;
+                  new AlertDialog.Builder(this)
+                      .setTitle(R.string.gpx_saved)
+                      .setMessage(R.string.gpx_info)
+                      .setNegativeButton(android.R.string.ok, null)
+                      .setPositiveButton(
+                          R.string.gpx_open,
+                          (dialog, id) -> {
+                            Intent open =
+                                new Intent(Intent.ACTION_VIEW)
+                                    .setDataAndType(uri, Gpx.MIME)
+                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            try {
+                              startActivity(
+                                  Intent.createChooser(open, getString(R.string.gpx_open)));
+                            } catch (RuntimeException e) {
+                              toast(R.string.gpx_saved);
+                            }
+                          })
+                      .show();
+                });
+          } catch (IOException | SecurityException e) {
+            runOnUiThread(() -> toast(R.string.gpx_error));
+          } finally {
+            file.delete();
+          }
+        });
+  }
+
   void options(View v) {
     PopupMenu menu = new PopupMenu(this, v);
+    if (ride != null)
+      menu.getMenu()
+          .add(0, R.string.export_gpx, 0, R.string.export_gpx)
+          .setEnabled(pendingGpx == null);
     for (int id :
         new int[] {
           R.string.roads,
@@ -647,6 +757,10 @@ public class Main extends Activity {
     menu.setOnMenuItemClickListener(
         item -> {
           int id = item.getItemId();
+          if (id == R.string.export_gpx) {
+            exportTrack();
+            return true;
+          }
           if (id == R.string.roads) roads = !roads;
           if (id == R.string.base) {
             if (style.getSource("tiles") == null) {
