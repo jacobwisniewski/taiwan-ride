@@ -67,6 +67,16 @@
   <string name="slopes">Descent %1$s · Max climb %2$s over 100 m\nOrange · %3$s above 8%%</string>
   <string-array name="hills"><item>Prefer flat</item><item>Balanced</item><item>Ignore hills</item></string-array>
 
+  <string name="data_update">Update map data</string>
+  <string name="data_checking">Checking for map data updates…</string>
+  <string name="data_downloading">Downloading offline map data…</string>
+  <string name="data_updating">Downloading map data update…</string>
+  <string name="data_applying">Applying map data update…</string>
+  <string name="data_error">Could not download map data. Check your connection and try again.</string>
+  <string name="data_update_error">Could not update map data. Try again later.</string>
+  <string name="data_updated">Map data updated</string>
+  <string name="data_current">Map data is up to date.</string>
+  <string name="data_retry">Try again</string>
   <string name="map_streets">Streets</string>
   <string name="map_satellite">Satellite</string>
   <string name="satellite_offline">Satellite imagery needs an internet connection.</string>

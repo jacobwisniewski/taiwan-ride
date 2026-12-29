@@ -27,7 +27,6 @@ final class Places {
   final Main a;
   final String[] names;
   final SharedPreferences prefs;
-  final File extra;
   int mask;
   boolean photos;
   GeoJsonSource source;
@@ -54,7 +53,6 @@ final class Places {
     prefs = a.getPreferences(0);
     mask = prefs.getInt("places", 31);
     photos = prefs.getBoolean("pictures", true);
-    extra = new File(a.getNoBackupFilesDir(), "community.jsonl");
     for (int i = 0; i < names.length; i++) a.style.addImage("kind" + i, icon(i, null, null));
     for (int i = 2; i <= 100; i++)
       a.style.addImage("group" + i, icon(0, i == 100 ? "99+" : "" + i, null));
@@ -312,7 +310,7 @@ final class Places {
   JSONObject notes;
 
   JSONObject index(String file) throws Exception {
-    try (BufferedReader in = new BufferedReader(new InputStreamReader(a.getAssets().open(file)))) {
+    try (BufferedReader in = new BufferedReader(new InputStreamReader(a.data.open(file), "UTF-8"))) {
       StringBuilder data = new StringBuilder();
       String line;
       while ((line = in.readLine()) != null) data.append(line);
@@ -546,50 +544,23 @@ final class Places {
     return b;
   }
 
-  // Preserve the built-in pack across signed updates that only contain the public map.
-  void seedPlaces() throws IOException {
-    if (extra.exists()) return;
-    InputStream asset;
-    try {
-      asset = a.getAssets().open("community.jsonl");
-    } catch (FileNotFoundException absent) {
-      return;
-    }
-    File stage = File.createTempFile("places-", ".tmp", a.getNoBackupFilesDir());
-    try (InputStream in = asset;
-        FileOutputStream out = new FileOutputStream(stage)) {
-      byte[] bytes = new byte[16384];
-      int n;
-      while ((n = in.read(bytes)) != -1) out.write(bytes, 0, n);
-      out.getFD().sync();
-      if (!extra.exists() && !stage.renameTo(extra)) throw new IOException("Cannot save places");
-    } finally {
-      stage.delete();
-    }
-  }
-
   void refresh() {
     int token = ++revision, enabled = mask;
     boolean show = photos;
     a.drawing.execute(
         () -> {
           try {
-            seedPlaces();
-            if (galleries.isEmpty()) {
-              notes = index("place-notes.json");
-              JSONObject index = index("place-photos.json");
-              for (Iterator<String> it = index.keys(); it.hasNext(); ) {
-                String key = it.next();
-                galleries.put(key, index.getJSONArray(key));
-              }
+            notes = index("place-notes.json");
+            galleries.clear();
+            JSONObject index = index("place-photos.json");
+            for (Iterator<String> it = index.keys(); it.hasNext(); ) {
+              String key = it.next();
+              galleries.put(key, index.getJSONArray(key));
             }
             List<Feature> rows = new ArrayList<>();
             Map<String, Bitmap> images = new HashMap<>();
-            read(a.getAssets().open("places.jsonl"), enabled, rows, images, false);
-            // A full local pack already contains the indexed locations.
-            InputStream waypoints =
-                extra.exists() ? new FileInputStream(extra) : a.getAssets().open("waypoints.jsonl");
-            read(waypoints, enabled, rows, images, show);
+            read(a.data.open("places.jsonl"), enabled, rows, images, false);
+            read(a.data.open("waypoints.jsonl"), enabled, rows, images, show);
             String json = org.maplibre.geojson.FeatureCollection.fromFeatures(rows).toJson();
             a.runOnUiThread(
                 () -> {

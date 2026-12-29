@@ -22,7 +22,13 @@ Tap the stress legend for estimated turns, difficult junctions, crossings and th
 
 ## Build
 
-Use JDK 17 and Android SDK 35. Run `./gradlew testDebugUnitTest` and `./gradlew assembleDebug`. Each push to main runs tests, signs the APK and publishes a versioned GitHub release. The workflow needs SIGN_STORE (base64 PKCS12) and SIGN_PASSWORD. Keep the signing key for future upgrades. Debug and production signatures differ.
+Use JDK 17 and Android SDK 35. Run `./gradlew testDebugUnitTest` and `./gradlew assembleDebug`. App changes run tests, sign an arm64-v8a APK and publish a versioned GitHub release. The workflow needs SIGN_STORE (base64 PKCS12) and SIGN_PASSWORD. Keep the signing key for future upgrades. Debug and production signatures differ.
+
+## Offline data
+
+The APK contains only the app, styles and MapLibre. On first launch the app downloads the offline map data (routing graph, terrain, elevation grades, places, photos and notes) to private storage with a progress screen and retry on failure. After that, routing and place search work without a connection.
+
+Data is published separately from the app on the `data` GitHub release. Its manifest lists content-hashed files, sizes and SHA-256 digests. On launch, the app checks for newer data at most once an hour and applies a small additive patch when one exists (for example new places, highlights or rider notes), or downloads only changed files. Downloads show a progress indicator; the map reloads automatically when data changes. **⋮ → Update map data** checks immediately. A push that changes only `data/` publishes a new data version without rebuilding the APK.
 
 ## Data
 
@@ -48,16 +54,16 @@ Elevation samples come from [Mapzen Terrain Tiles on AWS](https://registry.opend
 
 Plan a ride, select the desired profile and choose **⋮ → Export GPX**. Save the file, then select **Open GPX → Connect**. In Garmin Connect, choose a cycling course type, save the course and use **Send to Device**. If Connect is unavailable, [import the saved file on Garmin Connect Web](https://support.garmin.com/en-US/?faq=wKuZXCaZRP4mWPX5aRz5h5).
 
-The GPX 1.1 file contains one track in travel order. Offline tracks include terrain elevations. Online directions export geometry only. The file has no fabricated timestamps or turn instructions.
+The GPX 1.1 file contains one track in travel order with terrain elevations. It has no fabricated timestamps or turn instructions.
 
 ## Places
 
 Tap **Places** to combine categories or hide all pins. Select OK to apply. Established campsites (green) and community-reported wild camping (amber) are separate categories. Water, toilets and showers, and shelters start hidden. Tap a numbered group to zoom in. Counts above 99 appear as 99+. A single pin shows the source and lets you start a route or append a stop. Offline stops must be within 180 m of a routable vertex. Confirm the actual entrance before riding.
 
-The offline file contains 22,444 unique records derived from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) and the Taiwan Tourism Administration [campground directory](https://data.gov.tw/dataset/132066) under [OGDL 1.0](https://data.gov.tw/license). Overlapping campgrounds and nearby duplicates are merged; 155 merged records credit both sources. The OSM portion is available under ODbL in the repository. Check access, current opening and permission with the operator. A shelter is not a campsite.
+The places data pack contains 22,444 unique records derived from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) and the Taiwan Tourism Administration [campground directory](https://data.gov.tw/dataset/132066) under [OGDL 1.0](https://data.gov.tw/license). Overlapping campgrounds and nearby duplicates are merged; 155 merged records credit both sources. The OSM portion is available under ODbL in the repository. Check access, current opening and permission with the operator. A shelter is not a campsite.
 
-The bundled waypoint index adds 1,180 Komoot cycling highlights and 181 Rolling Around locations. These include 69 unverified wild camping reports. A pin does not establish permission to camp. The index contains coordinates, categories, names and sources. The companion photo index links to 3,342 community photos at 1,180 places. It excludes contributor profiles, descriptions and image files. Tap a place to browse its photos or open the spot in Google Maps. At zoom 11 and above, up to 16 visible sights can show previews. Disable photo pins in Places to load photos only on tap. The original hosts receive image requests. Viewed photos can be used offline until the device clears the cache. Existing local packs take priority to avoid duplicate pins and retain local photos.
+The waypoint index adds 1,180 Komoot cycling highlights and 181 Rolling Around locations. These include 69 unverified wild camping reports. A pin does not establish permission to camp. The index contains coordinates, categories, names and sources. The companion photo index links to 3,342 community photos at 1,180 places. It excludes contributor profiles, descriptions and image files. Tap a place to browse its photos or open the spot in Google Maps. At zoom 11 and above, up to 16 visible sights can show previews. Disable photo pins in Places to load photos only on tap. The original hosts receive image requests. Viewed photos can be used offline until the device clears the cache.
 
 The offline notes index includes dated Komoot tips and Rolling Around comments. Tap a long comment to read the full text. It uses English translations when available. Rolling Around votes appear as up and down counts. These are historical reports and may be out of date.
 
-Run `python3 scripts/places.py DIRECTORY` to regenerate the open asset from the normalized GeoJSON extracts. Run `python3 scripts/places.py DIRECTORY --index` to generate the location, photo and note indexes from Community.jsonl, the Komoot and Rolling Around GeoJSON extracts and both komoot/highlights.json and rollingaround/waypoints.json. The optional local build flag `-PcommunityFile=/absolute/path/to/Community.jsonl` includes the full private pack. Keep that file and private APKs outside the public repository.
+Run `python3 scripts/places.py DIRECTORY` to regenerate `data/places.jsonl` from the normalized GeoJSON extracts. Run `python3 scripts/places.py DIRECTORY --index` to generate the location, photo and note indexes under `data/` from Community.jsonl, the Komoot and Rolling Around GeoJSON extracts and both komoot/highlights.json and rollingaround/waypoints.json. Keep private research files outside the public repository.

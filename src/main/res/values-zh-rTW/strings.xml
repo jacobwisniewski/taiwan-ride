@@ -67,6 +67,16 @@
   <string name="slopes">下降 %1$s · 100 公尺最大上坡 %2$s\n橘色 · 超過 8%% 的上坡 %3$s</string>
   <string-array name="hills"><item>偏好平坦</item><item>平衡</item><item>忽略坡度</item></string-array>
 
+  <string name="data_update">更新地圖資料</string>
+  <string name="data_checking">正在檢查地圖資料更新…</string>
+  <string name="data_downloading">正在下載離線地圖資料…</string>
+  <string name="data_updating">正在下載地圖資料更新…</string>
+  <string name="data_applying">正在套用地圖資料更新…</string>
+  <string name="data_error">無法下載地圖資料。請檢查網路連線後再試一次。</string>
+  <string name="data_update_error">無法更新地圖資料。請稍後再試。</string>
+  <string name="data_updated">地圖資料已更新</string>
+  <string name="data_current">地圖資料已是最新。</string>
+  <string name="data_retry">重試</string>
   <string name="map_streets">街道</string>
   <string name="map_satellite">衛星</string>
   <string name="satellite_offline">衛星影像需要網路連線。</string>

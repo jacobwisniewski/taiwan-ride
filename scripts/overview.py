@@ -10,4 +10,4 @@ class Overview(osmium.SimpleHandler):
     if len(points)>1:
         lines[int(shore)].append(list(LineString(points).simplify(.0007).coords))
 Overview().apply_file(sys.argv[1],locations=True)
-json.dump(dict(type='FeatureCollection',features=[dict(type='Feature',properties=dict(kind=k),geometry=dict(type='MultiLineString',coordinates=c)) for k,c in enumerate(lines)]),open('src/main/assets/overview.json','w'),separators=(',',':'))
+json.dump(dict(type='FeatureCollection',features=[dict(type='Feature',properties=dict(kind=k),geometry=dict(type='MultiLineString',coordinates=c)) for k,c in enumerate(lines)]),open('data/overview.json','w'),separators=(',',':'))

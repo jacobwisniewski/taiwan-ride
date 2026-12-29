@@ -23,7 +23,7 @@ public class PlacesTest {
     int total = 0, merged = 0;
     try (BufferedReader reader =
         new BufferedReader(
-            new InputStreamReader(new FileInputStream("src/main/assets/places.jsonl"), "UTF-8"))) {
+            new InputStreamReader(new FileInputStream("data/places.jsonl"), "UTF-8"))) {
       String line;
       while ((line = reader.readLine()) != null) {
         JSONArray row = new JSONArray(line);
@@ -54,19 +54,19 @@ public class PlacesTest {
         new org.json.JSONObject(
             new String(
                 java.nio.file.Files.readAllBytes(
-                    java.nio.file.Paths.get("src/main/assets/place-photos.json")),
+                    java.nio.file.Paths.get("data/place-photos.json")),
                 "UTF-8"));
     org.json.JSONObject notes =
         new org.json.JSONObject(
             new String(
                 java.nio.file.Files.readAllBytes(
-                    java.nio.file.Paths.get("src/main/assets/place-notes.json")),
+                    java.nio.file.Paths.get("data/place-notes.json")),
                 "UTF-8"));
     int notesCount = 0, longNotes = 0;
     java.util.Set<String> links = new java.util.HashSet<>();
     int count = 0, wild = 0;
     try (BufferedReader in =
-        new BufferedReader(new FileReader("src/main/assets/waypoints.jsonl"))) {
+        new BufferedReader(new FileReader("data/waypoints.jsonl"))) {
       for (String line; (line = in.readLine()) != null; ) {
         JSONArray row = new JSONArray(line);
         assertEquals(7, row.length());

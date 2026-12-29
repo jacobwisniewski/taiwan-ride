@@ -189,7 +189,7 @@ if '--index' in sys.argv:
         details[place]={'comments':comments(rolling[str(p['id'])]['comments']), 'likes':p['likes'], 'dislikes':p['dislikes']}
     galleries={}
     hosts={'d2exd72xrrp1s7.cloudfront.net','rollingaround.s3.eu-north-1.amazonaws.com','rollingaround.s3.amazonaws.com','assets.rollingaround.dev'}
-    with open(root/'Community.jsonl') as source, open('src/main/assets/waypoints.jsonl','w') as out:
+    with open(root/'Community.jsonl') as source, open('data/waypoints.jsonl','w') as out:
         for line in source:
             x,y,k,name,origin,_,_=json.loads(line)
             emit(out,x,y,k,name,origin)
@@ -204,9 +204,9 @@ if '--index' in sys.argv:
                 notes[key]=data
             if urls:
                 galleries[key]=urls
-    with open('src/main/assets/place-notes.json','w') as out:
+    with open('data/place-notes.json','w') as out:
         json.dump(notes,out,ensure_ascii=False,indent=1)
-    with open('src/main/assets/place-photos.json','w') as out:
+    with open('data/place-photos.json','w') as out:
         json.dump(galleries,out,ensure_ascii=False,indent=1)
 elif '--private' not in sys.argv:
     rows=[]
@@ -217,10 +217,10 @@ elif '--private' not in sys.argv:
     for x,y,p in records('gov-campgrounds/campgrounds'):
         if p['status']=='營業中' and 118 <= x <= 122.1 and 21.8 <= y <= 26.5:
             rows.append([x,y,2,p['name'],'Taiwan Tourism Administration',p.get('address') or '',''])
-    waypoint_file=pathlib.Path('src/main/assets/waypoints.jsonl')
+    waypoint_file=pathlib.Path('data/waypoints.jsonl')
     waypoints=[json.loads(line) for line in open(waypoint_file) if line.strip()] if waypoint_file.exists() else []
     rows=dedupe(rows,waypoints)
-    with open('src/main/assets/places.jsonl','w') as out:
+    with open('data/places.jsonl','w') as out:
         for row in rows: emit(out,*row)
 else:
     from PIL import Image, ImageOps

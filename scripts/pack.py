@@ -114,6 +114,6 @@ for x,f,t,kind in rules:
             blocked.add((i,j))
             meta[i]|=1<<28
 print(len(signals),len(blocked),flush=True)
-with gzip.GzipFile('src/main/assets/taiwan.pack','wb',compresslevel=5,mtime=0) as out:
+with gzip.GzipFile('data/taiwan.pack','wb',compresslevel=5,mtime=0) as out:
     for arr in ([len(xy),len(keys)],keys,start,[len(xy)],xy,offset,dst[idx],meta,sorted(blocked)):
         out.write(np.asarray(arr,dtype='>i4').tobytes())

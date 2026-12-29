@@ -3,7 +3,7 @@ import gzip
 from pathlib import Path
 import numpy as np
 
-assets = Path('src/main/assets')
+assets = Path('data')
 with gzip.open(assets/'taiwan.pack') as stream:
     data = np.frombuffer(stream.read(), dtype='>i4')
 n, cells = data[:2]

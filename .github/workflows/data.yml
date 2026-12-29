@@ -1,0 +1,42 @@
+name: Offline data release
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'data/**'
+      - 'scripts/data_release.py'
+      - 'scripts/places.py'
+      - '.github/workflows/data.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: offline-data
+  cancel-in-progress: false
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build manifest and patch
+        run: python3 scripts/data_release.py data dist
+      - name: Publish data assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view data >/dev/null 2>&1; then
+            gh release create data --prerelease --title "Offline data" \
+              --notes "Versioned offline map data. Managed automatically by Taiwan Ride." \
+              --target "$GITHUB_SHA"
+          fi
+          existing=$(gh release view data --json assets --jq '.assets[].name')
+          for f in dist/assets/*; do
+            name=$(basename "$f")
+            if ! printf '%s\n' "$existing" | grep -Fxq "$name"; then
+              gh release upload data "$f"
+            fi
+          done
+          gh release upload data dist/manifest.json --clobber

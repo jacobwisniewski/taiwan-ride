@@ -26,6 +26,11 @@ public class Main extends Activity {
   Places places;
   RiderLocation rider;
   Bundle restore;
+  DataStore data;
+  FrameLayout loading;
+  TextView loadingStatus, loadingRetry;
+  ProgressBar loadingBar;
+  boolean styleReady, dataReady;
 
   @Override
   protected void onSaveInstanceState(Bundle out) {
@@ -199,6 +204,9 @@ public class Main extends Activity {
           }
         });
     menu.setEnabled(false);
+    setupLoading(root);
+    data = new DataStore(this);
+    data.start(dataListener);
     view.getMapAsync(
         m -> {
           map = m;
@@ -210,7 +218,6 @@ public class Main extends Activity {
                 new Style.Builder().fromJson(mapStyle()),
                 s -> {
                   style = s;
-                  places = new Places(this);
                   rider = new RiderLocation(this, locate);
                   locate.setEnabled(true);
                   discover.setEnabled(true);
@@ -222,12 +229,115 @@ public class Main extends Activity {
                       });
                   view.setOnTouchListener(this::touchPin);
                   map.addOnCameraIdleListener(this::drawRoads);
-                  load();
+                  styleReady = true;
+                  maybeBegin();
                 });
           } catch (Exception e) {
             throw new IllegalStateException(e);
           }
         });
+  }
+
+  final DataStore.Listener dataListener =
+      new DataStore.Listener() {
+        public void onProgress(String message, long done, long total) {
+          showDataProgress(message, done, total);
+        }
+
+        public void onReady() {
+          loading.setVisibility(View.GONE);
+          dataReady = true;
+          maybeBegin();
+        }
+
+        public void onUpdated(boolean routingChanged) {
+          loading.setVisibility(View.GONE);
+          if (routingChanged) load();
+          else if (places != null) places.refresh();
+          Toast.makeText(Main.this, R.string.data_updated, Toast.LENGTH_SHORT).show();
+        }
+
+        public void onUpToDate() {
+          loading.setVisibility(View.GONE);
+          Toast.makeText(Main.this, R.string.data_current, Toast.LENGTH_SHORT).show();
+        }
+
+        public void onError(String message, boolean initial) {
+          if (initial) {
+            loading.setVisibility(View.VISIBLE);
+            loadingBar.setVisibility(View.GONE);
+            loadingStatus.setText(message);
+            loadingRetry.setVisibility(View.VISIBLE);
+          } else {
+            loading.setVisibility(View.GONE);
+            Toast.makeText(Main.this, message, Toast.LENGTH_SHORT).show();
+          }
+        }
+      };
+
+  void setupLoading(FrameLayout root) {
+    loading = new FrameLayout(this);
+    loading.setBackgroundColor(0xfff2f4f1);
+    loading.setClickable(true);
+    loading.setFocusable(true);
+    LinearLayout card = new LinearLayout(this);
+    card.setOrientation(LinearLayout.VERTICAL);
+    card.setGravity(Gravity.CENTER_HORIZONTAL);
+    card.setPadding(dp(28), dp(24), dp(28), dp(24));
+    TextView title = text("Taiwan Ride", 24, ink);
+    card.addView(title, -2, -2);
+    loadingStatus = text(getString(R.string.data_checking), 15, 0xff526564);
+    loadingStatus.setPadding(0, dp(12), 0, dp(18));
+    card.addView(loadingStatus, -1, -2);
+    loadingBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+    loadingBar.setMax(100);
+    loadingBar.setIndeterminate(true);
+    card.addView(loadingBar, new LinearLayout.LayoutParams(dp(260), dp(8)));
+    loadingRetry = button(getString(R.string.data_retry), v -> retryData());
+    loadingRetry.setVisibility(View.GONE);
+    LinearLayout.LayoutParams retry =
+        new LinearLayout.LayoutParams(dp(160), dp(48));
+    retry.topMargin = dp(16);
+    card.addView(loadingRetry, retry);
+    loading.addView(card, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
+    root.addView(loading, new FrameLayout.LayoutParams(-1, -1));
+  }
+
+  void retryData() {
+    loadingRetry.setVisibility(View.GONE);
+    loadingBar.setVisibility(View.VISIBLE);
+    loadingBar.setIndeterminate(true);
+    loadingStatus.setText(R.string.data_checking);
+    data.retry();
+  }
+
+  void maybeBegin() {
+    if (!styleReady || !dataReady || places != null || isDestroyed()) return;
+    places = new Places(this);
+    load();
+  }
+
+  void showDataProgress(String message, long done, long total) {
+    if (loading == null) return;
+    loading.setVisibility(View.VISIBLE);
+    loadingRetry.setVisibility(View.GONE);
+    loadingBar.setVisibility(View.VISIBLE);
+    if (total > 0) {
+      int percent = (int) Math.min(100, done * 100 / total);
+      loadingBar.setIndeterminate(false);
+      loadingBar.setProgress(percent);
+      loadingStatus.setText(
+          message + "\n" + percent + "% · " + size(done) + " / " + size(total));
+    } else {
+      loadingBar.setIndeterminate(true);
+      loadingStatus.setText(message);
+    }
+  }
+
+  String size(long bytes) {
+    if (bytes >= 1048576) return String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0);
+    if (bytes >= 1024) return Math.round(bytes / 1024.0) + " KB";
+    return bytes + " B";
   }
 
   String mapStyle() throws IOException {
@@ -294,12 +404,12 @@ public class Main extends Activity {
           try {
             Network n =
                 new Network(
-                    getAssets().open("taiwan.pack"),
+                    data.open("routing.pack"),
                     new File(getCacheDir(), "taiwan-turns-261227.bin"));
             new File(getCacheDir(), "taiwan-261227.bin").delete();
-            n.readGrades(getAssets().open("grades.bin"));
-            n.terrain = new Terrain(getAssets().open("heights.bin"), n.count);
-            String overview = asset("overview.json");
+            n.readGrades(data.open("grades.bin"));
+            n.terrain = new Terrain(data.open("heights.bin"), n.count);
+            String overview = data.read("overview.json");
             runOnUiThread(
                 () -> {
                   if (id != epoch) return;
@@ -903,6 +1013,13 @@ public class Main extends Activity {
         });
     optionAction(
         panel,
+        R.string.data_update,
+        () -> {
+          dialog.dismiss();
+          data.check(true);
+        });
+    optionAction(
+        panel,
         R.string.updates,
         () -> {
           dialog.dismiss();
@@ -1298,6 +1415,7 @@ public class Main extends Activity {
   protected void onResume() {
     super.onResume();
     view.onResume();
+    if (data != null) data.check(false);
     updates.resume();
   }
 
@@ -1315,6 +1433,7 @@ public class Main extends Activity {
   protected void onDestroy() {
     epoch++;
     request++;
+    if (data != null) data.close();
     updates.close();
     ++frame;
     drawing.shutdownNow();

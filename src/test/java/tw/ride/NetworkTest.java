@@ -45,9 +45,9 @@ public class NetworkTest {
   public void nationalCoverage() throws Exception {
     File cache = new File("build/test-road-network");
     cache.delete();
-    Network n = new Network(new FileInputStream("src/main/assets/taiwan.pack"), cache);
-    n.terrain = new Terrain(new FileInputStream("src/main/assets/heights.bin"), n.count);
-    n.readGrades(new FileInputStream("src/main/assets/grades.bin"));
+    Network n = new Network(new FileInputStream("data/taiwan.pack"), cache);
+    n.terrain = new Terrain(new FileInputStream("data/heights.bin"), n.count);
+    n.readGrades(new FileInputStream("data/grades.bin"));
     assertTrue(n.count > 4000000);
     for (double[] pair :
         new double[][] {

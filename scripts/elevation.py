@@ -4,7 +4,7 @@ import gzip, subprocess, pathlib, tempfile
 import numpy as np
 from PIL import Image
 
-assets=pathlib.Path('src/main/assets')
+assets=pathlib.Path('data')
 with gzip.open(assets/'taiwan.pack') as f:
     n,k=np.frombuffer(f.read(8),dtype='>i4')
     f.read(8*k+4)
