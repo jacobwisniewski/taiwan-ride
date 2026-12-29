@@ -253,7 +253,66 @@ final class Places {
     }
   }
 
-  void showPlace(String name, String detail, JSONArray urls, Point point) {
+  JSONObject notes;
+
+  JSONObject index(String file) throws Exception {
+    try (BufferedReader in = new BufferedReader(new InputStreamReader(a.getAssets().open(file)))) {
+      StringBuilder data = new StringBuilder();
+      String line;
+      while ((line = in.readLine()) != null) data.append(line);
+      return new JSONObject(data.toString());
+    }
+  }
+
+  void addNotes(LinearLayout body, JSONObject data, boolean komoot) {
+    int pad = a.dp(20);
+    JSONArray comments = data.optJSONArray("comments");
+    if (comments.length() == 0) return;
+    LinearLayout section = new LinearLayout(a);
+    section.setOrientation(LinearLayout.VERTICAL);
+    section.setPadding(pad, 0, pad, a.dp(12));
+    body.addView(section);
+    TextView label =
+        a.text(
+            a.getString(komoot ? R.string.ride_tips : R.string.ride_comments, comments.length()),
+            14,
+            komoot ? 0xff486825 : 0xff146779);
+    label.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+    section.addView(label, -1, a.dp(28));
+    LinearLayout more = new LinearLayout(a);
+    more.setOrientation(LinearLayout.VERTICAL);
+    for (int i = 0; i < comments.length(); i++) {
+      JSONArray row = comments.optJSONArray(i);
+      TextView content = a.text(row.optString(1), 15, a.ink);
+      content.setTypeface(Typeface.DEFAULT);
+      content.setGravity(Gravity.START);
+      content.setLineSpacing(a.dp(2), 1);
+      TextView date = a.text(row.optString(0), 12, 0xff657471);
+      date.setGravity(Gravity.START);
+      date.setPadding(0, a.dp(4), 0, a.dp(8));
+      LinearLayout target = i == 0 ? section : more;
+      target.addView(content);
+      target.addView(date);
+    }
+    if (comments.length() > 1) {
+      more.setVisibility(View.GONE);
+      section.addView(more);
+      TextView expand =
+          a.button(
+              a.getString(R.string.more_notes),
+              v -> {
+                boolean open = more.getVisibility() == View.VISIBLE;
+                more.setVisibility(open ? View.GONE : View.VISIBLE);
+                ((TextView) v).setText(open ? R.string.more_notes : R.string.fewer_notes);
+              });
+      expand.setTextColor(a.accent);
+      expand.setPadding(0, 0, 0, 0);
+      section.addView(expand, -2, a.dp(48));
+    }
+  }
+
+  void showPlace(
+      String name, String detail, JSONArray urls, Point point, JSONObject data, String credit) {
     Dialog sheet = new Dialog(a);
     sheet.requestWindowFeature(Window.FEATURE_NO_TITLE);
     Window window = sheet.getWindow();
@@ -262,8 +321,11 @@ final class Places {
     window.setDimAmount(.18f);
     sheet.setCanceledOnTouchOutside(true);
     ScrollView scroll = new ScrollView(a);
-    scroll.setBackground(a.bg(Color.WHITE, 26));
-    scroll.setClipToOutline(true);
+    LinearLayout panel = new LinearLayout(a);
+    panel.setOrientation(LinearLayout.VERTICAL);
+    panel.setBackground(a.bg(Color.WHITE, 26));
+    panel.setClipToOutline(true);
+    panel.addView(scroll, new LinearLayout.LayoutParams(-1, -2, 1));
     LinearLayout body = new LinearLayout(a);
     body.setOrientation(LinearLayout.VERTICAL);
     scroll.addView(body);
@@ -288,7 +350,21 @@ final class Places {
     info.setTypeface(Typeface.DEFAULT);
     info.setGravity(Gravity.START);
     info.setPadding(pad, 0, pad, pad);
+    boolean komoot = credit.equals("Komoot");
+    if (komoot || credit.equals("Rolling Around")) {
+      android.text.SpannableString styled = new android.text.SpannableString(detail);
+      int start = detail.indexOf(credit);
+      styled.setSpan(
+          new android.text.style.ForegroundColorSpan(komoot ? 0xff486825 : 0xff146779),
+          start,
+          start + credit.length(),
+          0);
+      styled.setSpan(
+          new android.text.style.StyleSpan(Typeface.BOLD), start, start + credit.length(), 0);
+      info.setText(styled);
+    }
     body.addView(info);
+    if (data != null) addNotes(body, data, komoot);
     TextView route =
         a.button(
             a.getString(a.pins.isEmpty() ? R.string.start_place : R.string.add_place),
@@ -303,8 +379,8 @@ final class Places {
     route.setTextSize(17);
     LinearLayout.LayoutParams button = new LinearLayout.LayoutParams(-1, a.dp(54));
     button.setMargins(pad, 0, pad, pad);
-    body.addView(route, button);
-    sheet.setContentView(scroll);
+    panel.addView(route, button);
+    sheet.setContentView(panel);
     sheet.show();
     window.setLayout(
         Math.min(a.dp(540), a.getResources().getDisplayMetrics().widthPixels - a.dp(24)), -2);
@@ -378,17 +454,11 @@ final class Places {
           try {
             seedPlaces();
             if (galleries.isEmpty()) {
-              try (BufferedReader in =
-                  new BufferedReader(
-                      new InputStreamReader(a.getAssets().open("place-photos.json")))) {
-                StringBuilder data = new StringBuilder();
-                String line;
-                while ((line = in.readLine()) != null) data.append(line);
-                JSONObject index = new JSONObject(data.toString());
-                for (Iterator<String> it = index.keys(); it.hasNext(); ) {
-                  String key = it.next();
-                  galleries.put(key, index.getJSONArray(key));
-                }
+              notes = index("place-notes.json");
+              JSONObject index = index("place-photos.json");
+              for (Iterator<String> it = index.keys(); it.hasNext(); ) {
+                String key = it.next();
+                galleries.put(key, index.getJSONArray(key));
               }
             }
             List<Feature> rows = new ArrayList<>();
@@ -446,6 +516,7 @@ final class Places {
                   + Math.round(x * 1e6)
                   + "|"
                   + Math.round(y * 1e6);
+          if (notes.has(key)) item.addStringProperty("notes", key);
           if (galleries.containsKey(key)) item.addStringProperty("gallery", key);
         }
         String marker = "kind" + k;
@@ -488,17 +559,27 @@ final class Places {
     }
     int k = f.getNumberProperty("kind").intValue();
     String title = f.getStringProperty("name"), note = f.getStringProperty("note");
+    JSONObject data =
+        f.hasProperty("notes") ? notes.optJSONObject(f.getStringProperty("notes")) : null;
+    String credit = f.getStringProperty("credit");
+    String votes =
+        data != null && (data.optInt("likes") > 0 || data.optInt("dislikes") > 0)
+            ? "   ↑ " + data.optInt("likes") + "  ↓ " + data.optInt("dislikes")
+            : "";
     String detail =
         names[k]
             + " · "
-            + f.getStringProperty("credit")
+            + credit
+            + votes
             + (k == 3 ? "\n\n" + a.getString(R.string.unverified) : "")
             + (note.isEmpty() ? "" : "\n\n" + note);
     showPlace(
         title.isEmpty() ? names[k] : title,
         detail,
         f.hasProperty("gallery") ? galleries.get(f.getStringProperty("gallery")) : null,
-        point);
+        point,
+        data,
+        credit);
     return true;
   }
 

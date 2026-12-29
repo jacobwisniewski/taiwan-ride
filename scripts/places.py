@@ -10,12 +10,31 @@ def emit(out,x,y,k,name,source,note='',photo=''):
 # The shared index contains location facts only. Never copy the raw pack to assets.
 if '--index' in sys.argv:
     from urllib.parse import urlsplit
-    highlights={str(p['id']):p['images'] for p in json.load(open(root/'komoot/highlights.json'))}
+    import re
+    def comments(rows):
+        result=[]
+        for r in rows:
+            text=' '.join((r.get('translatedText') or r.get('text') or r.get('comment') or '').split())
+            if not text or re.search(r'@|https?://|www\.|(?:\d[ .()\-]*){8}|(?:line|whatsapp|wechat)\b.{0,8}[:：]',text,re.I):
+                continue
+            if len(text)>200:
+                text=text[:200].rsplit(' ',1)[0]+'…'
+            result.append([r['createdAt'][:10],text])
+        return sorted(result,reverse=True)
+    details={}
+    notes={}
+    rolling={str(p['id']):p for p in json.load(open(root/'rollingaround/waypoints.json'))}
+    highlights={str(p['id']):p for p in json.load(open(root/'komoot/highlights.json'))}
     links={}
     for x,y,p in records('komoot/highlights-taiwan-bike'):
-        links[x,y,p['name'] or '', 'Komoot']=[p['frontImage']]+(highlights.get(str(p['id'])) or [])
+        row=highlights[str(p['id'])]
+        place=x,y,p['name'] or '', 'Komoot'
+        links[place]=[p['frontImage']]+(row['images'] or [])
+        details[place]={'comments':comments(row['tips'] or [])}
     for x,y,p in records('rollingaround/waypoints-taiwan'):
-        links[x,y,p['displayName'] or '', 'Rolling Around']=p['images'] or []
+        place=x,y,p['displayName'] or '', 'Rolling Around'
+        links[place]=p['images'] or []
+        details[place]={'comments':comments(rolling[str(p['id'])]['comments']), 'likes':p['likes'], 'dislikes':p['dislikes']}
     galleries={}
     hosts={'d2exd72xrrp1s7.cloudfront.net','rollingaround.s3.eu-north-1.amazonaws.com','rollingaround.s3.amazonaws.com','assets.rollingaround.dev'}
     with open(root/'Community.jsonl') as source, open('src/main/assets/waypoints.jsonl','w') as out:
@@ -27,9 +46,14 @@ if '--index' in sys.argv:
                 u=urlsplit(url)
                 if u.scheme!='https' or u.netloc not in hosts or u.query not in ('','width=1024&height=768&crop=true') or u.fragment:
                     raise ValueError('Unexpected image URL')
+            key=f'{origin}|{name}|{round(x*1e6)}|{round(y*1e6)}'
+            data=details[x,y,name,origin]
+            if data['comments'] or data.get('likes') or data.get('dislikes'):
+                notes[key]=data
             if urls:
-                key=f'{origin}|{name}|{round(x*1e6)}|{round(y*1e6)}'
                 galleries[key]=urls
+    with open('src/main/assets/place-notes.json','w') as out:
+        json.dump(notes,out,ensure_ascii=False,indent=1)
     with open('src/main/assets/place-photos.json','w') as out:
         json.dump(galleries,out,ensure_ascii=False,indent=1)
 elif '--private' not in sys.argv:

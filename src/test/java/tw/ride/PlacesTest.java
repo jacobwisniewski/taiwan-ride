@@ -48,6 +48,13 @@ public class PlacesTest {
                 java.nio.file.Files.readAllBytes(
                     java.nio.file.Paths.get("src/main/assets/place-photos.json")),
                 "UTF-8"));
+    org.json.JSONObject notes =
+        new org.json.JSONObject(
+            new String(
+                java.nio.file.Files.readAllBytes(
+                    java.nio.file.Paths.get("src/main/assets/place-notes.json")),
+                "UTF-8"));
+    int excerpts = 0;
     java.util.Set<String> links = new java.util.HashSet<>();
     int count = 0, wild = 0;
     try (BufferedReader in =
@@ -69,6 +76,25 @@ public class PlacesTest {
                 + Math.round(row.getDouble(0) * 1e6)
                 + "|"
                 + Math.round(row.getDouble(1) * 1e6);
+        org.json.JSONObject data = (org.json.JSONObject) notes.remove(key);
+        if (data != null) {
+          for (java.util.Iterator<String> keys = data.keys(); keys.hasNext(); )
+            assertTrue(
+                java.util.Arrays.asList("comments", "likes", "dislikes").contains(keys.next()));
+          JSONArray comments = data.getJSONArray("comments");
+          String last = "9999-12-31";
+          for (int j = 0; j < comments.length(); j++) {
+            JSONArray note = comments.getJSONArray(j);
+            assertEquals(2, note.length());
+            String date = note.getString(0);
+            java.time.LocalDate.parse(date);
+            assertTrue(last.compareTo(date) >= 0);
+            last = date;
+            assertFalse(note.getString(1).contains("@"));
+            assertFalse(note.getString(1).contains("://"));
+            excerpts++;
+          }
+        }
         JSONArray gallery = (JSONArray) photos.remove(key);
         if (gallery != null) {
           assertTrue(gallery.length() > 0);
@@ -85,6 +111,8 @@ public class PlacesTest {
         count++;
       }
     }
+    assertEquals(0, notes.length());
+    assertEquals(822, excerpts);
     assertEquals(0, photos.length());
     assertEquals(3342, links.size());
     assertEquals(1361, count);
