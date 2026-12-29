@@ -8,10 +8,14 @@ import android.content.*;
 import android.graphics.*;
 import android.view.*;
 import android.widget.*;
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.engine.DiskCacheStrategy;
+import com.bumptech.glide.request.target.CustomTarget;
 import java.io.*;
 import java.util.*;
 import org.json.*;
 import org.maplibre.android.camera.CameraUpdateFactory;
+import org.maplibre.android.style.expressions.Expression;
 import org.maplibre.android.style.layers.SymbolLayer;
 import org.maplibre.android.style.sources.*;
 import org.maplibre.geojson.Feature;
@@ -55,21 +59,143 @@ final class Places {
     for (int i = 0; i < names.length; i++) a.style.addImage("kind" + i, icon(i, null, null));
     for (int i = 2; i <= 100; i++)
       a.style.addImage("group" + i, icon(0, i == 100 ? "99+" : "" + i, null));
-    SymbolLayer pins = new SymbolLayer("places-layer", "places");
     pins.setMinZoom(6f);
+    pins.setProperties(iconAllowOverlap(true), iconIgnorePlacement(true));
+    updateIcons();
+    a.map.addOnCameraIdleListener(this::previews);
+    a.style.addLayerBelow(pins, "hazards");
+    refresh();
+  }
+
+  final SymbolLayer pins = new SymbolLayer("places-layer", "places");
+  final Map<String, JSONArray> galleries = new HashMap<>();
+  final Map<String, CustomTarget<Bitmap>> requests = new HashMap<>();
+  final Map<String, Integer> slots = new HashMap<>();
+
+  void updateIcons() {
+    Expression marker = get("marker");
+    for (Map.Entry<String, Integer> entry : slots.entrySet())
+      marker =
+          switchCase(
+              eq(get("gallery"), literal(entry.getKey())),
+              literal("preview" + entry.getValue()),
+              marker);
     pins.setProperties(
         iconImage(
             switchCase(
                 has("point_count"),
                 concat(
-                    literal("group"),
-                    org.maplibre.android.style.expressions.Expression.toString(
-                        min(get("point_count"), literal(100)))),
-                get("marker"))),
-        iconAllowOverlap(true),
-        iconIgnorePlacement(true));
-    a.style.addLayerBelow(pins, "hazards");
-    refresh();
+                    literal("group"), Expression.toString(min(get("point_count"), literal(100)))),
+                marker)));
+  }
+
+  void previews() {
+    if (a.isDestroyed() || a.isFinishing() || a.places != this) return;
+    Set<String> visible = new LinkedHashSet<>();
+    if (photos && (mask & 1) != 0 && a.map.getCameraPosition().zoom >= 11) {
+      for (Feature f :
+          a.map.queryRenderedFeatures(
+              new RectF(0, 0, a.view.getWidth(), a.view.getHeight()), "places-layer")) {
+        if (f.hasProperty("gallery") && "kind0".equals(f.getStringProperty("marker")))
+          visible.add(f.getStringProperty("gallery"));
+        if (visible.size() == 16) break;
+      }
+    }
+    for (String key : new HashSet<>(requests.keySet())) {
+      if (visible.contains(key)) continue;
+      Glide.with(a).clear(requests.remove(key));
+    }
+    if (slots.keySet().retainAll(visible)) updateIcons();
+    for (String key : visible) {
+      if (requests.containsKey(key)) continue;
+      CustomTarget<Bitmap> target =
+          new CustomTarget<Bitmap>(160, 160) {
+            public void onLoadCleared(android.graphics.drawable.Drawable d) {}
+
+            public void onResourceReady(
+                Bitmap image, com.bumptech.glide.request.transition.Transition<? super Bitmap> t) {
+              if (requests.get(key) != this
+                  || a.isDestroyed()
+                  || a.places != Places.this
+                  || !photos) return;
+              int slot = 0;
+              while (slots.containsValue(slot)) slot++;
+              a.style.addImage("preview" + slot, icon(0, null, image));
+              slots.put(key, slot);
+              updateIcons();
+            }
+          };
+      requests.put(key, target);
+      Glide.with(a)
+          .asBitmap()
+          .load(galleries.get(key).optString(0))
+          .diskCacheStrategy(DiskCacheStrategy.DATA)
+          .centerCrop()
+          .into(target);
+    }
+  }
+
+  class Gallery extends LinearLayout {
+    final JSONArray urls;
+    final ImageView picture = new ImageView(a);
+    final TextView counter = new TextView(a);
+    int position;
+
+    Gallery(JSONArray urls, String name) {
+      super(a);
+      this.urls = urls;
+      setOrientation(VERTICAL);
+      picture.setContentDescription(name);
+      picture.setBackgroundColor(0xffeff2f2);
+      picture.setScaleType(ImageView.ScaleType.FIT_CENTER);
+      addView(
+          picture, -1, Math.min(a.dp(232), a.getResources().getDisplayMetrics().heightPixels / 3));
+      counter.setGravity(Gravity.CENTER);
+      LinearLayout nav = a.row();
+      if (urls.length() > 1)
+        nav.addView(a.button(a.getString(R.string.prev_photo), v -> display(position - 1)));
+      nav.addView(counter, new LinearLayout.LayoutParams(0, a.dp(48), 1));
+      if (urls.length() > 1)
+        nav.addView(a.button(a.getString(R.string.next_photo), v -> display(position + 1)));
+      addView(nav);
+      display(0);
+    }
+
+    void display(int i) {
+      position = (i + urls.length()) % urls.length();
+      counter.setText((position + 1) + " / " + urls.length());
+      picture.setOnClickListener(v -> display(position + 1));
+      Glide.with(a)
+          .asBitmap()
+          .load(urls.optString(position))
+          .diskCacheStrategy(DiskCacheStrategy.DATA)
+          .override(1280, 1024)
+          .fitCenter()
+          .listener(
+              new com.bumptech.glide.request.RequestListener<Bitmap>() {
+                public boolean onLoadFailed(
+                    com.bumptech.glide.load.engine.GlideException e,
+                    Object model,
+                    com.bumptech.glide.request.target.Target<Bitmap> t,
+                    boolean first) {
+                  counter.setText(R.string.retry);
+                  picture.setOnClickListener(v -> display(position));
+                  counter.setOnClickListener(v -> display(position));
+                  return false;
+                }
+
+                public boolean onResourceReady(
+                    Bitmap b,
+                    Object model,
+                    com.bumptech.glide.request.target.Target<Bitmap> t,
+                    com.bumptech.glide.load.DataSource src,
+                    boolean first) {
+                  counter.setOnClickListener(null);
+                  return false;
+                }
+              })
+          .into(picture);
+    }
   }
 
   Bitmap icon(int kind, String number, Bitmap photo) {
@@ -136,6 +262,20 @@ final class Places {
         () -> {
           try {
             seedPlaces();
+            if (galleries.isEmpty()) {
+              try (BufferedReader in =
+                  new BufferedReader(
+                      new InputStreamReader(a.getAssets().open("place-photos.json")))) {
+                StringBuilder data = new StringBuilder();
+                String line;
+                while ((line = in.readLine()) != null) data.append(line);
+                JSONObject index = new JSONObject(data.toString());
+                for (Iterator<String> it = index.keys(); it.hasNext(); ) {
+                  String key = it.next();
+                  galleries.put(key, index.getJSONArray(key));
+                }
+              }
+            }
             List<Feature> rows = new ArrayList<>();
             Map<String, Bitmap> images = new HashMap<>();
             read(a.getAssets().open("places.jsonl"), enabled, rows, images, false);
@@ -149,6 +289,7 @@ final class Places {
                   if (token != revision || a.isDestroyed()) return;
                   images.forEach((key, b) -> a.style.addImage(key, b));
                   source.setGeoJson(json);
+                  a.view.postDelayed(this::previews, 600);
                 });
           } catch (Exception e) {
             android.util.Log.w("Places", "load", e);
@@ -181,6 +322,17 @@ final class Places {
         item.addStringProperty("name", r.getString(3));
         item.addStringProperty("credit", r.getString(4));
         item.addStringProperty("note", r.optString(5));
+        if (k == 0 || r.getString(4).equals("Rolling Around")) {
+          String key =
+              r.getString(4)
+                  + "|"
+                  + r.getString(3)
+                  + "|"
+                  + Math.round(x * 1e6)
+                  + "|"
+                  + Math.round(y * 1e6);
+          if (galleries.containsKey(key)) item.addStringProperty("gallery", key);
+        }
         String marker = "kind" + k;
         if (k == 0 && !r.optString(6).isEmpty()) {
           byte[] bytes = android.util.Base64.decode(r.getString(6), 0);
@@ -227,7 +379,20 @@ final class Places {
             + f.getStringProperty("credit")
             + (k == 3 ? "\n\n" + a.getString(R.string.unverified) : "")
             + (note.isEmpty() ? "" : "\n\n" + note);
-    new AlertDialog.Builder(a)
+    AlertDialog.Builder dialog = new AlertDialog.Builder(a);
+    if (f.hasProperty("gallery")) {
+      JSONArray urls = galleries.get(f.getStringProperty("gallery"));
+      if (urls != null) {
+        Gallery gallery = new Gallery(urls, title.isEmpty() ? names[k] : title);
+        dialog
+            .setView(gallery)
+            .setOnDismissListener(
+                d -> {
+                  if (!a.isDestroyed()) Glide.with(a).clear(gallery.picture);
+                });
+      }
+    }
+    dialog
         .setTitle(title.isEmpty() ? names[k] : title)
         .setMessage(detail)
         .setPositiveButton(
@@ -275,7 +440,7 @@ final class Places {
     Switch pic = new Switch(a);
     pic.setText(R.string.photo_pins);
     pic.setChecked(photos);
-    if (extra.exists()) list.addView(pic, -1, a.dp(48));
+    list.addView(pic, -1, a.dp(48));
     ScrollView scroll = new ScrollView(a);
     scroll.addView(list);
     new AlertDialog.Builder(a)

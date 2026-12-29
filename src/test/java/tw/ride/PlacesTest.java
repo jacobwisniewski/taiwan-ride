@@ -32,6 +32,13 @@ public class PlacesTest {
 
   @Test
   public void communityIndexExcludesPrivateContent() throws Exception {
+    org.json.JSONObject photos =
+        new org.json.JSONObject(
+            new String(
+                java.nio.file.Files.readAllBytes(
+                    java.nio.file.Paths.get("src/main/assets/place-photos.json")),
+                "UTF-8"));
+    java.util.Set<String> links = new java.util.HashSet<>();
     int count = 0, wild = 0;
     try (BufferedReader in =
         new BufferedReader(new FileReader("src/main/assets/waypoints.jsonl"))) {
@@ -44,9 +51,32 @@ public class PlacesTest {
         if (row.getInt(2) == 3) wild++;
         assertEquals("", row.getString(5));
         assertEquals("", row.getString(6));
+        String key =
+            row.getString(4)
+                + "|"
+                + row.getString(3)
+                + "|"
+                + Math.round(row.getDouble(0) * 1e6)
+                + "|"
+                + Math.round(row.getDouble(1) * 1e6);
+        JSONArray gallery = (JSONArray) photos.remove(key);
+        if (gallery != null) {
+          assertTrue(gallery.length() > 0);
+          for (int i = 0; i < gallery.length(); i++) {
+            java.net.URI uri = java.net.URI.create(gallery.getString(i));
+            assertEquals("https", uri.getScheme());
+            assertNull(uri.getUserInfo());
+            assertNull(uri.getFragment());
+            assertTrue(
+                uri.getQuery() == null || uri.getQuery().equals("width=1024&height=768&crop=true"));
+            assertTrue(links.add(uri.toString()));
+          }
+        }
         count++;
       }
     }
+    assertEquals(0, photos.length());
+    assertEquals(3342, links.size());
     assertEquals(1361, count);
     assertEquals(69, wild);
   }

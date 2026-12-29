@@ -9,10 +9,29 @@ def emit(out,x,y,k,name,source,note='',photo=''):
     print(json.dumps([x,y,k,name or '',source,note or '',photo],ensure_ascii=False),file=out)
 # The shared index contains location facts only. Never copy the raw pack to assets.
 if '--index' in sys.argv:
+    from urllib.parse import urlsplit
+    highlights={str(p['id']):p['images'] for p in json.load(open(root/'komoot/highlights.json'))}
+    links={}
+    for x,y,p in records('komoot/highlights-taiwan-bike'):
+        links[x,y,p['name'] or '', 'Komoot']=[p['frontImage']]+(highlights.get(str(p['id'])) or [])
+    for x,y,p in records('rollingaround/waypoints-taiwan'):
+        links[x,y,p['displayName'] or '', 'Rolling Around']=p['images'] or []
+    galleries={}
+    hosts={'d2exd72xrrp1s7.cloudfront.net','rollingaround.s3.eu-north-1.amazonaws.com','rollingaround.s3.amazonaws.com','assets.rollingaround.dev'}
     with open(root/'Community.jsonl') as source, open('src/main/assets/waypoints.jsonl','w') as out:
         for line in source:
             x,y,k,name,origin,_,_=json.loads(line)
             emit(out,x,y,k,name,origin)
+            urls=list(dict.fromkeys(filter(None,links[x,y,name,origin])))
+            for url in urls:
+                u=urlsplit(url)
+                if u.scheme!='https' or u.netloc not in hosts or u.query not in ('','width=1024&height=768&crop=true') or u.fragment:
+                    raise ValueError('Unexpected image URL')
+            if urls:
+                key=f'{origin}|{name}|{round(x*1e6)}|{round(y*1e6)}'
+                galleries[key]=urls
+    with open('src/main/assets/place-photos.json','w') as out:
+        json.dump(galleries,out,ensure_ascii=False,indent=1)
 elif '--private' not in sys.argv:
     with open('src/main/assets/places.jsonl','w') as out:
         types={'viewpoint':0,'lodging':1,'camp_site':2,'bike_shop':4,'bike_repair':4,'water':5,'toilets':6,'shower':6,'shelter':7,'hut':7}

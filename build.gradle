@@ -35,3 +35,4 @@ if (project.hasProperty('communityFile')) {
   android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('privatePlaces'))
   tasks.named('preBuild').configure { dependsOn(stagePlaces) }
 }
+dependencies { implementation 'com.github.bumptech.glide:glide:4.16.0' }
