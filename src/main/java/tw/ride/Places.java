@@ -6,7 +6,6 @@ import static org.maplibre.android.style.layers.PropertyFactory.*;
 import android.app.*;
 import android.content.*;
 import android.graphics.*;
-import android.net.Uri;
 import android.view.*;
 import android.widget.*;
 import java.io.*;
@@ -19,7 +18,6 @@ import org.maplibre.geojson.Feature;
 import org.maplibre.geojson.Point;
 
 final class Places {
-  static final int IMPORT = 837;
   final Main a;
   final String[] names;
   final SharedPreferences prefs;
@@ -71,7 +69,7 @@ final class Places {
         iconAllowOverlap(true),
         iconIgnorePlacement(true));
     a.style.addLayerBelow(pins, "hazards");
-    refresh(null);
+    refresh();
   }
 
   Bitmap icon(int kind, String number, Bitmap photo) {
@@ -109,49 +107,48 @@ final class Places {
     return b;
   }
 
-  void refresh(Uri uri) {
+  // Preserve the built-in pack across signed updates that only contain the public map.
+  void seedPlaces() throws IOException {
+    if (extra.exists()) return;
+    InputStream asset;
+    try {
+      asset = a.getAssets().open("community.jsonl");
+    } catch (FileNotFoundException absent) {
+      return;
+    }
+    File stage = File.createTempFile("places-", ".tmp", a.getNoBackupFilesDir());
+    try (InputStream in = asset;
+        FileOutputStream out = new FileOutputStream(stage)) {
+      byte[] bytes = new byte[16384];
+      int n;
+      while ((n = in.read(bytes)) != -1) out.write(bytes, 0, n);
+      out.getFD().sync();
+      if (!extra.exists() && !stage.renameTo(extra)) throw new IOException("Cannot save places");
+    } finally {
+      stage.delete();
+    }
+  }
+
+  void refresh() {
     int token = ++revision, enabled = mask;
     boolean show = photos;
     a.drawing.execute(
         () -> {
-          File temp = new File(a.getCacheDir(), "import-" + UUID.randomUUID());
           try {
-            if (uri != null)
-              try (InputStream in = a.getContentResolver().openInputStream(uri);
-                  FileOutputStream out = new FileOutputStream(temp)) {
-                byte[] buf = new byte[8192];
-                int n, total = 0;
-                while ((n = in.read(buf)) != -1) {
-                  if ((total += n) > 16000000) throw new IOException();
-                  out.write(buf, 0, n);
-                }
-              }
+            seedPlaces();
             List<Feature> rows = new ArrayList<>();
             Map<String, Bitmap> images = new HashMap<>();
             read(a.getAssets().open("places.jsonl"), enabled, rows, images, false);
-            File f = uri == null ? extra : temp;
+            File f = extra;
             if (f.exists()) read(new FileInputStream(f), enabled, rows, images, show);
             String json = org.maplibre.geojson.FeatureCollection.fromFeatures(rows).toJson();
             a.runOnUiThread(
                 () -> {
-                  if (token != revision || a.isDestroyed()) {
-                    temp.delete();
-                    return;
-                  }
-                  if (uri != null && !temp.renameTo(extra)) {
-                    temp.delete();
-                    a.toast(R.string.pack_error);
-                    return;
-                  }
+                  if (token != revision || a.isDestroyed()) return;
                   images.forEach((key, b) -> a.style.addImage(key, b));
                   source.setGeoJson(json);
-                  if (uri != null) {
-                    a.toast(R.string.imported);
-                    filters();
-                  }
                 });
           } catch (Exception e) {
-            temp.delete();
             android.util.Log.w("Places", "load", e);
             a.runOnUiThread(
                 () -> {
@@ -276,12 +273,7 @@ final class Places {
     Switch pic = new Switch(a);
     pic.setText(R.string.photo_pins);
     pic.setChecked(photos);
-    CheckBox remove = new CheckBox(a);
-    if (extra.exists()) {
-      list.addView(pic, -1, a.dp(48));
-      remove.setText(R.string.remove_places);
-      list.addView(remove, -1, a.dp(48));
-    }
+    if (extra.exists()) list.addView(pic, -1, a.dp(48));
     ScrollView scroll = new ScrollView(a);
     scroll.addView(list);
     new AlertDialog.Builder(a)
@@ -290,24 +282,12 @@ final class Places {
         .setPositiveButton(
             android.R.string.ok,
             (d, i) -> {
-              if (remove.isChecked() && !extra.delete()) {
-                a.toast(R.string.pack_error);
-                return;
-              }
               mask = 0;
               for (int j = 0; j < checks.length; j++) if (checks[j].isChecked()) mask |= 1 << j;
               photos = pic.isChecked();
               prefs.edit().putInt("places", mask).putBoolean("pictures", photos).apply();
-              refresh(null);
+              refresh();
             })
-        .setNeutralButton(
-            R.string.import_places,
-            (d, i) ->
-                a.startActivityForResult(
-                    new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                        .setType("*/*")
-                        .addCategory(Intent.CATEGORY_OPENABLE),
-                    IMPORT))
         .setNegativeButton(android.R.string.cancel, null)
         .show();
   }

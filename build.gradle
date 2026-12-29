@@ -21,3 +21,17 @@ repositories { google(); mavenCentral() }
 dependencies { implementation 'org.maplibre.gl:android-sdk:11.13.1' }
 dependencies { testImplementation 'junit:junit:4.13.2'; testImplementation 'org.json:json:20240303' }
 dependencies { implementation 'androidx.core:core:1.13.1' }
+
+// Only include this specific file in explicitly requested local builds.
+if (project.hasProperty('communityFile')) {
+  if (System.getenv('GITHUB_ACTIONS')) throw new GradleException('Community builds are local only')
+  def pack = file(project.property('communityFile'))
+  if (!pack.isFile()) throw new GradleException('Missing community file')
+  def stagePlaces = tasks.register('stagePlaces', Sync) {
+    from(pack)
+    rename { 'community.jsonl' }
+    into(layout.buildDirectory.dir('privatePlaces'))
+  }
+  android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('privatePlaces'))
+  tasks.named('preBuild').configure { dependsOn(stagePlaces) }
+}

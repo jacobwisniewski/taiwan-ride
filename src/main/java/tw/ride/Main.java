@@ -717,11 +717,6 @@ public class Main extends Activity {
   @Override
   protected void onActivityResult(int code, int result, Intent data) {
     super.onActivityResult(code, result, data);
-    if (code == Places.IMPORT
-        && result == RESULT_OK
-        && data != null
-        && data.getData() != null
-        && places != null) places.refresh(data.getData());
     if (code != SAVE_GPX || pendingGpx == null) return;
     pickerOpen = false;
     File file = new File(getCacheDir(), pendingGpx);
