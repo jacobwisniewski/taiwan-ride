@@ -88,4 +88,6 @@
   <string name="location_permission">Allow location access to centre the map on you.</string>
   <string name="read_note">Read more</string>
   <string name="collapse_note">Collapse</string>
+  <string name="open_maps">Open in Google Maps</string>
+  <string name="maps_missing">No app available to open maps.</string>
 </resources>

@@ -6,6 +6,7 @@ import static org.maplibre.android.style.layers.PropertyFactory.*;
 import android.app.*;
 import android.content.*;
 import android.graphics.*;
+import android.net.Uri;
 import android.view.*;
 import android.widget.*;
 import androidx.viewpager.widget.*;
@@ -458,8 +459,20 @@ final class Places {
     route.setTextColor(Color.WHITE);
     route.setTextSize(17);
     LinearLayout.LayoutParams button = new LinearLayout.LayoutParams(-1, a.dp(54));
-    button.setMargins(pad, 0, pad, pad);
+    button.setMargins(pad, 0, pad, a.dp(4));
     panel.addView(route, button);
+    TextView maps = a.button(a.getString(R.string.open_maps), v -> {
+      sheet.dismiss();
+      openMaps(point, name);
+    });
+    maps.setTextColor(a.accent);
+    maps.setTextSize(15);
+    maps.setBackground(
+        new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x14006953), null, null));
+    LinearLayout.LayoutParams link = new LinearLayout.LayoutParams(-1, a.dp(46));
+    link.setMargins(pad, 0, pad, a.dp(6));
+    panel.addView(maps, link);
     sheet.setContentView(panel);
     sheet.show();
     window.setLayout(
@@ -467,6 +480,35 @@ final class Places {
     WindowManager.LayoutParams params = window.getAttributes();
     params.y = a.dp(14);
     window.setAttributes(params);
+  }
+
+  void openMaps(Point point, String name) {
+    String coordinates = point.latitude() + "," + point.longitude();
+    Intent maps =
+        new Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse(
+                "geo:"
+                    + coordinates
+                    + "?q="
+                    + coordinates
+                    + "("
+                    + Uri.encode(name)
+                    + ")"));
+    maps.setPackage("com.google.android.apps.maps");
+    try {
+      a.startActivity(maps);
+      return;
+    } catch (ActivityNotFoundException ignored) {
+    }
+    try {
+      a.startActivity(
+          new Intent(
+              Intent.ACTION_VIEW,
+              Uri.parse("https://www.google.com/maps/search/?api=1&query=" + coordinates)));
+    } catch (ActivityNotFoundException absent) {
+      a.toast(R.string.maps_missing);
+    }
   }
 
   Bitmap icon(int kind, String number, Bitmap photo) {

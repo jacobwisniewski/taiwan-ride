@@ -88,4 +88,6 @@
   <string name="location_permission">請允許定位權限以顯示目前位置。</string>
   <string name="read_note">閱讀全文</string>
   <string name="collapse_note">收合全文</string>
+  <string name="open_maps">在 Google 地圖中開啟</string>
+  <string name="maps_missing">沒有可開啟地圖的應用程式。</string>
 </resources>
