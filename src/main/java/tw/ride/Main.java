@@ -164,9 +164,17 @@ public class Main extends Activity {
     menu.setTextSize(25);
     menu.setContentDescription(getString(R.string.layers));
     floating(root, menu, Gravity.TOP | Gravity.END, dp(48), dp(48));
-    TextView discover = button(getString(R.string.places), v -> places.filters());
+    ImageButton discover = new ImageButton(this);
+    discover.setImageResource(R.drawable.ic_places);
+    discover.setBackground(
+        new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x22006953), bg(0xffffffff, 24), null));
+    discover.setPadding(0, 0, 0, 0);
+    discover.setContentDescription(getString(R.string.places));
+    discover.setTooltipText(getString(R.string.places));
+    discover.setOnClickListener(v -> places.filters());
     discover.setEnabled(false);
-    floating(root, discover, Gravity.TOP | Gravity.START, -2, dp(48));
+    floating(root, discover, Gravity.TOP | Gravity.START, dp(48), dp(48));
     sheet = row();
     sheet.setOrientation(LinearLayout.VERTICAL);
     sheet.setBackground(bg(0xffffffff, 24));
