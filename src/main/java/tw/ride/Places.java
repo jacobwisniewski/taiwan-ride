@@ -147,8 +147,36 @@ final class Places {
   class Gallery extends FrameLayout {
     final ViewPager pager = new ViewPager(a);
 
-    Gallery(JSONArray urls, String name) {
+    void openPhoto(JSONArray urls, String name, int index) {
+      Dialog dialog = new Dialog(a, android.R.style.Theme_Material_NoActionBar_Fullscreen);
+      Gallery viewer = new Gallery(urls, name, dialog);
+      viewer.setBackgroundColor(Color.BLACK);
+      viewer.setFitsSystemWindows(true);
+      viewer.pager.setCurrentItem(index, false);
+      TextView close = a.button("×", v -> dialog.dismiss());
+      close.setTextSize(28);
+      close.setTextColor(Color.WHITE);
+      close.setBackground(a.bg(0x802f3538, 24));
+      close.setContentDescription(a.getString(R.string.close_photo));
+      FrameLayout.LayoutParams pos =
+          new FrameLayout.LayoutParams(a.dp(48), a.dp(48), Gravity.TOP | Gravity.END);
+      pos.setMargins(a.dp(14), a.dp(14), a.dp(14), a.dp(14));
+      viewer.addView(close, pos);
+      dialog.setContentView(viewer);
+      dialog.setOnDismissListener(
+          d -> {
+            if (!a.isDestroyed() && pager.getAdapter() != null)
+              pager.setCurrentItem(viewer.pager.getCurrentItem(), false);
+            viewer.pager.setAdapter(null);
+          });
+      dialog.show();
+    }
+
+    Gallery(JSONArray urls, String name, Dialog lightbox) {
       super(a);
+      boolean full = lightbox != null;
+      ImageView.ScaleType scale =
+          full ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP;
       addView(pager, -1, -1);
       pager.setAdapter(
           new PagerAdapter() {
@@ -163,25 +191,30 @@ final class Places {
             public Object instantiateItem(ViewGroup parent, int index) {
               ImageView photo = new ImageView(a);
               photo.setContentDescription(name + " " + (index + 1));
-              photo.setBackgroundColor(0xffe7efec);
-              photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+              photo.setBackgroundColor(full ? Color.BLACK : 0xffe7efec);
+              photo.setScaleType(scale);
               parent.addView(photo);
               load(photo, index);
               return photo;
             }
 
             void load(ImageView photo, int index) {
-              photo.setOnClickListener(v -> pager.setCurrentItem((index + 1) % getCount(), true));
+              photo.setScaleType(scale);
+              photo.setOnClickListener(
+                  v -> {
+                    if (full) lightbox.dismiss();
+                    else openPhoto(urls, name, index);
+                  });
               String original = urls.optString(index);
               String preview = photoUrl(original, 160);
-              String main = photoUrl(original, 768);
+              String main = full ? original : photoUrl(original, 768);
               com.bumptech.glide.RequestBuilder<Bitmap> cached =
                   Glide.with(a)
                       .asBitmap()
-                      .load(original)
+                      .load(full ? photoUrl(original, 768) : original)
                       .diskCacheStrategy(DiskCacheStrategy.DATA)
                       .onlyRetrieveFromCache(true)
-                      .centerCrop();
+                      .fitCenter();
               if (!preview.equals(original))
                 cached.thumbnail(
                     Glide.with(a)
@@ -190,7 +223,7 @@ final class Places {
                         .diskCacheStrategy(DiskCacheStrategy.DATA)
                         .onlyRetrieveFromCache(true)
                         .override(160, 160)
-                        .centerCrop());
+                        .fitCenter());
               Glide.with(a)
                   .asBitmap()
                   .load(main)
@@ -200,7 +233,7 @@ final class Places {
                           : com.bumptech.glide.Priority.NORMAL)
                   .thumbnail(cached)
                   .diskCacheStrategy(DiskCacheStrategy.DATA)
-                  .centerCrop()
+                  .fitCenter()
                   .listener(
                       new com.bumptech.glide.request.RequestListener<Bitmap>() {
                         public boolean onLoadFailed(
@@ -222,7 +255,7 @@ final class Places {
                             com.bumptech.glide.request.target.Target<Bitmap> t,
                             com.bumptech.glide.load.DataSource src,
                             boolean first) {
-                          photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                          photo.setScaleType(scale);
                           photo.setContentDescription(name + " " + (index + 1));
                           return false;
                         }
@@ -331,7 +364,7 @@ final class Places {
     scroll.addView(body);
     int pad = a.dp(20);
     if (urls != null) {
-      Gallery gallery = new Gallery(urls, name);
+      Gallery gallery = new Gallery(urls, name, null);
       body.addView(
           gallery, -1, Math.min(a.dp(265), a.getResources().getDisplayMetrics().heightPixels / 3));
       sheet.setOnDismissListener(d -> gallery.pager.setAdapter(null));

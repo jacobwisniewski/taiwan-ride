@@ -91,4 +91,8 @@
   <string name="ride_comments">Comments (%1$d)</string>
   <string name="more_notes">Show more</string>
   <string name="fewer_notes">Show less</string>
+  <string name="close_photo">Close photo</string>
+  <string name="locate">My location</string>
+  <string name="location_missing">No location fix. Check that location is on and try again.</string>
+  <string name="location_permission">Allow location access to centre the map on you.</string>
 </resources>

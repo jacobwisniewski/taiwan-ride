@@ -91,4 +91,8 @@
   <string name="ride_comments">留言（%1$d）</string>
   <string name="more_notes">顯示更多</string>
   <string name="fewer_notes">收合</string>
+  <string name="close_photo">關閉相片</string>
+  <string name="locate">我的位置</string>
+  <string name="location_missing">無法取得位置。請確認已開啟定位服務，然後再試一次。</string>
+  <string name="location_permission">請允許定位權限以顯示目前位置。</string>
 </resources>

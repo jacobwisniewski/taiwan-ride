@@ -24,6 +24,7 @@ import org.maplibre.geojson.*;
 
 public class Main extends Activity {
   Places places;
+  RiderLocation rider;
   Bundle restore;
 
   @Override
@@ -175,6 +176,17 @@ public class Main extends Activity {
     discover.setOnClickListener(v -> places.filters());
     discover.setEnabled(false);
     floating(root, discover, Gravity.TOP | Gravity.START, dp(48), dp(48));
+    ImageButton locate = new ImageButton(this);
+    locate.setImageResource(R.drawable.ic_locate);
+    locate.setBackground(
+        new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x22006953), bg(0xffffffff, 24), null));
+    locate.setPadding(0, 0, 0, 0);
+    locate.setContentDescription(getString(R.string.locate));
+    locate.setTooltipText(getString(R.string.locate));
+    locate.setEnabled(false);
+    floating(root, locate, Gravity.TOP | Gravity.END, dp(48), dp(48));
+    ((FrameLayout.LayoutParams) locate.getLayoutParams()).topMargin = dp(72);
     sheet = row();
     sheet.setOrientation(LinearLayout.VERTICAL);
     sheet.setBackground(bg(0xffffffff, 24));
@@ -201,6 +213,8 @@ public class Main extends Activity {
                 s -> {
                   style = s;
                   places = new Places(this);
+                  rider = new RiderLocation(this, locate);
+                  locate.setEnabled(true);
                   discover.setEnabled(true);
                   menu.setEnabled(true);
                   map.addOnMapClickListener(
@@ -1210,9 +1224,19 @@ public class Main extends Activity {
     } else super.onBackPressed();
   }
 
+  @Override
+  public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+    super.onRequestPermissionsResult(code, permissions, results);
+    if (code == RiderLocation.REQUEST && rider != null) {
+      if (rider.granted()) rider.locate();
+      else toast(R.string.location_permission);
+    }
+  }
+
   protected void onStart() {
     super.onStart();
     view.onStart();
+    if (rider != null) rider.start();
   }
 
   public void onWindowFocusChanged(boolean focused) {
@@ -1232,6 +1256,7 @@ public class Main extends Activity {
   }
 
   protected void onStop() {
+    if (rider != null) rider.stop();
     view.onStop();
     super.onStop();
   }
