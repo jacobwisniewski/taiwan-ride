@@ -33,7 +33,6 @@ public class Main extends Activity {
     if (pickerOpen) out.putString("gpx", pendingGpx);
     out.putBoolean("expanded", expanded);
     out.putInt("profile", mode);
-    out.putBoolean("remote", online);
     out.putBoolean("roads", roads);
     out.putBoolean("satellite", satellite);
     ArrayList<String> saved = new ArrayList<>();
@@ -50,7 +49,7 @@ public class Main extends Activity {
   int mode, epoch;
   volatile int hills;
   volatile int request;
-  boolean roads = true, satellite, mark, online;
+  boolean roads = true, satellite, mark;
   final List<Point> pins = new ArrayList<>(), hazards = new ArrayList<>();
   Network.Ride ride;
   LinearLayout sheet;
@@ -310,7 +309,6 @@ public class Main extends Activity {
                   if (restore != null) {
                     expanded = restore.getBoolean("expanded");
                     mode = restore.getInt("profile");
-                    online = restore.getBoolean("remote");
                     roads = restore.getBoolean("roads", true);
                     satellite =
                         restore.getBoolean("satellite")
@@ -488,14 +486,12 @@ public class Main extends Activity {
   }
 
   void place(Point p) {
-    if (!online) {
-      int id = net.snap(p);
-      if (id < 0) {
-        toast(R.string.outside);
-        return;
-      }
-      p = net.point(id);
+    int id = net.snap(p);
+    if (id < 0) {
+      toast(R.string.outside);
+      return;
     }
+    p = net.point(id);
     int i = moving >= 0 ? moving : inserting >= 0 ? inserting : pins.size();
     int next = moving >= 0 ? i + 1 : i;
     if (i > 0 && pins.get(i - 1).equals(p) || next < pins.size() && pins.get(next).equals(p)) {
@@ -531,27 +527,23 @@ public class Main extends Activity {
         }
       };
 
-  Network.Ride route(List<Point> stops, int profile, boolean remote, int token) {
+  Network.Ride route(List<Point> stops, int profile, int token) {
     int preference = profile == 2 ? Hills.IGNORE : hills;
     Network.Ride total = new Network.Ride();
     for (int i = 1; i < stops.size(); i++) {
       if (token != request) return null;
       Point a = stops.get(i - 1), b = stops.get(i);
       String key = preference + "/" + profile + "/" + a.toJson() + "/" + b.toJson();
-      Network.Ride leg = remote ? null : legs.get(key);
+      Network.Ride leg = legs.get(key);
       if (leg == null) {
         try {
-          leg =
-              remote
-                  ? directions(a, b)
-                  : net.solve(
-                      net.snap(a), net.snap(b), profile, preference, () -> token != request);
+          leg = net.solve(net.snap(a), net.snap(b), profile, preference, () -> token != request);
         } catch (Exception ex) {
           android.util.Log.w("Ride", "leg", ex);
           return null;
         }
         if (leg == null) return null;
-        if (!remote && preference != Hills.IGNORE) {
+        if (preference != Hills.IGNORE) {
           String baseline = Hills.IGNORE + key.substring(key.indexOf('/'));
           Network.Ride base = legs.get(baseline);
           if (base == null) {
@@ -575,7 +567,7 @@ public class Main extends Activity {
             leg = fallback;
           }
         }
-        if (!remote) legs.put(key, leg);
+        legs.put(key, leg);
       }
       total.append(leg, i - 1);
     }
@@ -599,12 +591,11 @@ public class Main extends Activity {
       itinerary = stops;
     }
     int profile = mode;
-    boolean remote = online;
     Network.Ride saved = choices[profile];
     worker.execute(
         () -> {
           if (id != request) return;
-          Network.Ride r = !remote && saved != null ? saved : route(stops, profile, remote, id);
+          Network.Ride r = saved != null ? saved : route(stops, profile, id);
           runOnUiThread(
               () -> {
                 if (id != request) return;
@@ -620,9 +611,9 @@ public class Main extends Activity {
                   render();
                   return;
                 }
-                if (!remote) choices[profile] = r;
+                choices[profile] = r;
                 ride = r;
-                if (!remote && r != null) alternatives(id);
+                alternatives(id);
                 render();
                 if (r != null)
                   sheet.post(
@@ -645,57 +636,6 @@ public class Main extends Activity {
                       });
               });
         });
-  }
-
-  Network.Ride directions(Point a, Point b) throws Exception {
-    URLConnection c =
-        new URL(
-                "https://routing.openstreetmap.de/routed-bike/route/v1/driving/"
-                    + a.longitude()
-                    + ","
-                    + a.latitude()
-                    + ";"
-                    + b.longitude()
-                    + ","
-                    + b.latitude()
-                    + "?overview=full&geometries=geojson&steps=true")
-            .openConnection();
-    c.setConnectTimeout(10000);
-    c.setReadTimeout(12000);
-    c.setRequestProperty("User-Agent", "TaiwanRide/Android");
-    if (c instanceof HttpURLConnection) {
-      HttpURLConnection h = (HttpURLConnection) c;
-      int status = h.getResponseCode();
-      if (status != 200)
-        throw new IOException(
-            "OSRM " + status + " " + h.getResponseMessage() + " " + c.getHeaderField(0));
-    }
-    JSONObject route =
-        new JSONObject(read(c.getInputStream())).getJSONArray("routes").getJSONObject(0);
-    Network.Ride r = new Network.Ride();
-    r.lines.add(
-        Network.line(
-            LineString.fromJson(route.getJSONObject("geometry").toString()).coordinates(), 0));
-    r.distance = route.getDouble("distance");
-    r.minutes = route.getDouble("duration") / 60;
-    JSONArray steps = route.getJSONArray("legs").getJSONObject(0).getJSONArray("steps");
-    String[] names = array(R.array.directions);
-    for (int i = 0; i < steps.length(); i++) {
-      JSONObject s = steps.getJSONObject(i), m = s.getJSONObject("maneuver");
-      String turn = m.optString("modifier");
-      int k =
-          m.optString("type").equals("arrive")
-              ? 4
-              : turn.contains("left")
-                  ? 1
-                  : turn.contains("right")
-                      ? 2
-                      : turn.equals("straight") ? 3 : turn.equals("uturn") ? 5 : 0;
-      r.steps +=
-          getString(R.string.step, names[k], s.optString("name"), distance(s.getDouble("distance")))
-              + "\n\n";
-    }
-    return r;
   }
 
   static final int SAVE_GPX = 73;
@@ -912,46 +852,24 @@ public class Main extends Activity {
         });
     panel.addView(stress, -1, dp(48));
 
-    if (!online) {
-      LinearLayout terrain = row();
-      terrain.setBackground(
-          new android.graphics.drawable.RippleDrawable(
-              android.content.res.ColorStateList.valueOf(0x14006953), null, null));
-      TextView terrainLabel = text(getString(R.string.terrain), 15, ink);
-      terrainLabel.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-      terrainLabel.setPadding(dp(4), 0, 0, 0);
-      terrain.addView(terrainLabel, new LinearLayout.LayoutParams(0, -1, 1));
-      terrain.addView(text(array(R.array.hills)[hills], 14, 0xff52656c), -2, -1);
-      ImageView chevron = new ImageView(this);
-      chevron.setImageResource(R.drawable.ic_chevron_right);
-      terrain.addView(chevron, dp(32), dp(44));
-      terrain.setOnClickListener(
-          v -> {
-            dialog.dismiss();
-            chooseTerrain();
-          });
-      panel.addView(terrain, -1, dp(46));
-    }
-
-    Switch remote = new Switch(this);
-    remote.setText(R.string.online);
-    remote.setTextSize(15);
-    remote.setTextColor(ink);
-    remote.setPadding(dp(4), 0, 0, 0);
-    remote.setChecked(online);
-    remote.setMinimumHeight(dp(48));
-    remote.setOnCheckedChangeListener(
-        (b, c) -> {
+    LinearLayout terrain = row();
+    terrain.setBackground(
+        new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x14006953), null, null));
+    TextView terrainLabel = text(getString(R.string.terrain), 15, ink);
+    terrainLabel.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+    terrainLabel.setPadding(dp(4), 0, 0, 0);
+    terrain.addView(terrainLabel, new LinearLayout.LayoutParams(0, -1, 1));
+    terrain.addView(text(array(R.array.hills)[hills], 14, 0xff52656c), -2, -1);
+    ImageView chevron = new ImageView(this);
+    chevron.setImageResource(R.drawable.ic_chevron_right);
+    terrain.addView(chevron, dp(32), dp(44));
+    terrain.setOnClickListener(
+        v -> {
           dialog.dismiss();
-          if (c == online) return;
-          online = c;
-          moving = inserting = -1;
-          mark = false;
-          choices = new Network.Ride[3];
-          itinerary = Collections.emptyList();
-          calculate();
+          chooseTerrain();
         });
-    panel.addView(remote, -1, dp(48));
+    panel.addView(terrain, -1, dp(46));
 
     View divider = new View(this);
     divider.setBackgroundColor(0xffedf1f2);
@@ -1050,7 +968,7 @@ public class Main extends Activity {
       worker.execute(
           () -> {
             if (token != request) return;
-            Network.Ride result = route(stops, k, false, token);
+            Network.Ride result = route(stops, k, token);
             runOnUiThread(
                 () -> {
                   if (token != request) return;
@@ -1096,10 +1014,7 @@ public class Main extends Activity {
 
   String summary(Network.Ride r) {
     int minutes = (int) Math.ceil(r.minutes);
-    return distance(r.distance)
-        + " · "
-        + time(minutes)
-        + (online ? "" : " · ↑ " + distance(r.ascent));
+    return distance(r.distance) + " · " + time(minutes) + " · ↑ " + distance(r.ascent);
   }
 
   void drawPins(Point preview) {
@@ -1152,8 +1067,7 @@ public class Main extends Activity {
     TextView label = text(mark ? getString(R.string.mark) : heading, 17, ink);
     label.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
     label.setPadding(dp(6), 0, 0, 0);
-    if (ride != null && !online && !mark && moving < 0 && inserting < 0) {
-
+    if (ride != null && !mark && moving < 0 && inserting < 0) {
       label.setMaxLines(1);
       label.setHorizontallyScrolling(false);
       label.setAutoSizeTextTypeUniformWithConfiguration(
@@ -1164,7 +1078,7 @@ public class Main extends Activity {
     }
     flex(title, label, 48);
     boolean editing = !mark && moving < 0 && inserting < 0;
-    boolean preview = editing && ride != null && !online;
+    boolean preview = editing && ride != null;
     if (editing && (history.canUndo() || history.canRedo() || !pins.isEmpty()))
       editActions(title);
     if (mark || !pins.isEmpty()) {
@@ -1188,95 +1102,84 @@ public class Main extends Activity {
               calculate();
             }
           });
-    } else if (!online && !history.canRedo() && !history.canUndo()) {
+    } else if (!history.canRedo() && !history.canUndo()) {
       TextView key = text("ⓘ", 20, accent);
       key.setContentDescription(getString(R.string.about));
       key.setOnClickListener(v -> details());
       title.addView(key, dp(44), dp(44));
     }
-    if (!online) {
-      LinearLayout tabs = row();
-      tabs.setBackground(bg(0xffedf1f2, 18));
-      int height = ride == null ? 42 : 92;
-      sheet.addView(tabs, -1, dp(height));
-      for (int i = 0; i < 3; i++) {
-        int k = i;
-        TextView t =
-            button(
-                array(R.array.profiles)[i],
-                v -> {
-                  switchProfile(k);
-                });
-        t.setPadding(0, 0, 0, 0);
-        t.setTextSize(14);
-        t.setSelected(i == mode);
-        t.setBackground(bg(i == mode ? accent : 0, 18));
-        t.setTextColor(i == mode ? -1 : ink);
-        profileButtons[i] = t;
-        if (ride != null) {
-          t.setMaxLines(4);
-          t.setSingleLine(false);
-          t.setGravity(Gravity.CENTER);
-          t.setAutoSizeTextTypeUniformWithConfiguration(
-              10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
-          updateButton(i);
-        }
-        flex(tabs, t, height);
-      }
-      if (roads || ride != null) {
-        LinearLayout key = row();
-        sheet.addView(key, -1, dp(36));
-        for (int i = 0; i < 4; i++) {
-          LinearLayout pair = row();
-          pair.setGravity(Gravity.CENTER);
-          View dot = new View(this);
-          dot.setBackground(bg(colors[i], 5));
-          pair.addView(dot, dp(8), dp(8));
-          pair.addView(text(" " + array(R.array.levels)[i], 12, ink));
-          flex(key, pair, 36);
-        }
-        key.setOnClickListener(v -> details());
-      }
-      if (ride != null) {
-        LinearLayout bar = row();
-        sheet.addView(bar, -1, dp(6));
-        for (int i = 1; i <= 4; i++) {
-          View part = new View(this);
-          part.setBackgroundColor(colors[i - 1]);
-          bar.addView(
-              part, new LinearLayout.LayoutParams(0, -1, (float) (ride.totals[i] / ride.distance)));
-        }
-        if (preview) {
-          LinearLayout toggle = row();
-          toggle.setContentDescription(getString(expanded ? R.string.collapse : R.string.expand));
-          toggle.setOnClickListener(v -> toggleDetails());
-          if (!expanded) flex(toggle, new ProfileView(this, ride, true), 36);
-          else {
-            int peak = 0;
-            for (double[] point : ride.profile) peak = Math.max(peak, (int) point[1]);
-            TextView elevation = text(getString(R.string.elevation, peak), 13, ink);
-            elevation.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            elevation.setPadding(dp(6), 0, 0, 0);
-            flex(toggle, elevation, 48);
-          }
-          ImageView arrow = new ImageView(this);
-          arrow.setImageResource(R.drawable.ic_expand_route);
-          arrow.setRotation(expanded ? 180 : 0);
-          toggle.addView(arrow, dp(48), dp(48));
-          sheet.addView(toggle, -1, dp(48));
-          if (expanded) showElevation();
-        }
-      }
-    } else
-      sheet.addView(
+    LinearLayout tabs = row();
+    tabs.setBackground(bg(0xffedf1f2, 18));
+    int height = ride == null ? 42 : 92;
+    sheet.addView(tabs, -1, dp(height));
+    for (int i = 0; i < 3; i++) {
+      int k = i;
+      TextView t =
           button(
-              getString(R.string.online) + "   ›",
+              array(R.array.profiles)[i],
               v -> {
-                if (ride != null) details();
-                else options(v);
-              }),
-          -1,
-          dp(44));
+                switchProfile(k);
+              });
+      t.setPadding(0, 0, 0, 0);
+      t.setTextSize(14);
+      t.setSelected(i == mode);
+      t.setBackground(bg(i == mode ? accent : 0, 18));
+      t.setTextColor(i == mode ? -1 : ink);
+      profileButtons[i] = t;
+      if (ride != null) {
+        t.setMaxLines(4);
+        t.setSingleLine(false);
+        t.setGravity(Gravity.CENTER);
+        t.setAutoSizeTextTypeUniformWithConfiguration(
+            10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        updateButton(i);
+      }
+      flex(tabs, t, height);
+    }
+    if (roads || ride != null) {
+      LinearLayout key = row();
+      sheet.addView(key, -1, dp(36));
+      for (int i = 0; i < 4; i++) {
+        LinearLayout pair = row();
+        pair.setGravity(Gravity.CENTER);
+        View dot = new View(this);
+        dot.setBackground(bg(colors[i], 5));
+        pair.addView(dot, dp(8), dp(8));
+        pair.addView(text(" " + array(R.array.levels)[i], 12, ink));
+        flex(key, pair, 36);
+      }
+      key.setOnClickListener(v -> details());
+    }
+    if (ride != null) {
+      LinearLayout bar = row();
+      sheet.addView(bar, -1, dp(6));
+      for (int i = 1; i <= 4; i++) {
+        View part = new View(this);
+        part.setBackgroundColor(colors[i - 1]);
+        bar.addView(
+            part, new LinearLayout.LayoutParams(0, -1, (float) (ride.totals[i] / ride.distance)));
+      }
+      if (preview) {
+        LinearLayout toggle = row();
+        toggle.setContentDescription(getString(expanded ? R.string.collapse : R.string.expand));
+        toggle.setOnClickListener(v -> toggleDetails());
+        if (!expanded) flex(toggle, new ProfileView(this, ride, true), 36);
+        else {
+          int peak = 0;
+          for (double[] point : ride.profile) peak = Math.max(peak, (int) point[1]);
+          TextView elevation = text(getString(R.string.elevation, peak), 13, ink);
+          elevation.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+          elevation.setPadding(dp(6), 0, 0, 0);
+          flex(toggle, elevation, 48);
+        }
+        ImageView arrow = new ImageView(this);
+        arrow.setImageResource(R.drawable.ic_expand_route);
+        arrow.setRotation(expanded ? 180 : 0);
+        toggle.addView(arrow, dp(48), dp(48));
+        sheet.addView(toggle, -1, dp(48));
+        if (expanded) showElevation();
+      }
+    }
   }
 
   void showElevation() {
@@ -1328,17 +1231,16 @@ public class Main extends Activity {
   }
 
   void details() {
-    String msg =
-        ride != null && !online
-            ? getString(
-                    R.string.manoeuvres,
-                    ride.turns,
-                    ride.difficult,
-                    ride.crossings,
-                    distance(ride.longest))
-                + "\n\n"
-            : "";
-    if (ride != null && !online)
+    String msg = "";
+    if (ride != null) {
+      msg =
+          getString(
+                  R.string.manoeuvres,
+                  ride.turns,
+                  ride.difficult,
+                  ride.crossings,
+                  distance(ride.longest))
+              + "\n\n";
       for (int i = 1; i <= 4; i++)
         msg +=
             getString(
@@ -1347,9 +1249,10 @@ public class Main extends Activity {
                     distance(ride.totals[i]),
                     100 * ride.totals[i] / ride.distance)
                 + "\n";
+    }
     new AlertDialog.Builder(this)
-        .setTitle(online ? R.string.online : R.string.about)
-        .setMessage(online ? ride.steps : msg + "\n" + getString(R.string.help))
+        .setTitle(R.string.about)
+        .setMessage(msg + "\n" + getString(R.string.help))
         .setPositiveButton(android.R.string.ok, null)
         .show();
   }

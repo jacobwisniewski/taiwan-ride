@@ -25,16 +25,6 @@
   <string name="undo">Undo</string>
   <string name="clear">Clear route</string>
   <string name="breakdown">%1$s   %2$s   ·   %3$.1f%%</string>
-  <string name="online">Online directions</string>
-  <string-array name="directions">
-    <item>Follow the road</item>
-    <item>Turn left</item>
-    <item>Turn right</item>
-    <item>Continue straight</item>
-    <item>Arrive</item>
-    <item>Make a U-turn</item>
-  </string-array>
-  <string name="step">%1$s  %2$s  ·  %3$s</string>
   <string name="about">Stress estimates</string>
   <string name="manoeuvres">Turns: %1$d\nDifficult junctions: %2$d\nBusy road crossings: %3$d\nLongest stretch without a turn: %4$s</string>
   <string name="help">Terrain affects Low stress and Balanced. Shortest uses distance only. Time assumes 105 kg total and 110 W, without stops or wind. Orange marks climbs above 8% over 100 m. Terrain estimates can be inaccurate near bridges, cliffs and tunnels. Low stress and Balanced favour fewer turns. Estimates use road tags, turn angles and mapped signals. They can miss hazards, traffic and restrictions. Personal pins do not affect routing.</string>

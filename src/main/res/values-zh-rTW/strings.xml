@@ -25,16 +25,6 @@
   <string name="undo">復原</string>
   <string name="clear">清除路線</string>
   <string name="breakdown">%1$s   %2$s   ·   %3$.1f%%</string>
-  <string name="online">線上導航</string>
-  <string-array name="directions">
-    <item>沿路前進</item>
-    <item>左轉</item>
-    <item>右轉</item>
-    <item>直行</item>
-    <item>抵達</item>
-    <item>迴轉</item>
-  </string-array>
-  <string name="step">%1$s  %2$s  ·  %3$s</string>
   <string name="about">壓力估算</string>
   <string name="manoeuvres">轉彎：%1$d\n複雜路口：%2$d\n穿越繁忙道路：%3$d\n最長無轉彎路段：%4$s</string>
   <string name="help">地形偏好適用於低壓力及平衡路線。最短路線只考慮距離。時間以總重 105 公斤、功率 110 瓦估算，不計休息與風力。橘色代表每 100 公尺坡度超過 8% 的上坡。橋樑、峭壁和隧道附近可能有誤差。低壓力與平衡模式偏好較少轉彎。依道路標記、角度及號誌估算，可能遺漏危險、車流與限制。個人標記不影響路線。</string>
