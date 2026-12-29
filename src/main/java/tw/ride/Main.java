@@ -280,6 +280,7 @@ public class Main extends Activity {
     loading.setBackgroundColor(0xfff2f4f1);
     loading.setClickable(true);
     loading.setFocusable(true);
+    loading.setElevation(dp(12));
     LinearLayout card = new LinearLayout(this);
     card.setOrientation(LinearLayout.VERTICAL);
     card.setGravity(Gravity.CENTER_HORIZONTAL);

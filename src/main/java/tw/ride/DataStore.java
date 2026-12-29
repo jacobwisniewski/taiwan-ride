@@ -50,6 +50,7 @@ final class DataStore {
   DataStore(Main main) {
     a = main;
     dir = new File(main.getFilesDir(), "data");
+    dir.mkdirs();
   }
 
   void start(Listener value) {
@@ -73,7 +74,10 @@ final class DataStore {
 
   String read(String name) throws IOException {
     try (InputStream in = open(name)) {
-      return a.read(in);
+      ByteArrayOutputStream out = new ByteArrayOutputStream();
+      byte[] buffer = new byte[65536];
+      for (int n; (n = in.read(buffer)) != -1; ) out.write(buffer, 0, n);
+      return new String(out.toByteArray(), "UTF-8");
     }
   }
 
@@ -362,7 +366,15 @@ final class DataStore {
       throw new IOException("HTTP " + ((HttpURLConnection) c).getResponseCode());
     JSONObject manifest;
     try (InputStream in = c.getInputStream()) {
-      manifest = new JSONObject(a.read(in));
+      ByteArrayOutputStream out = new ByteArrayOutputStream();
+      byte[] buffer = new byte[8192];
+      int count = 0;
+      for (int n; (n = in.read(buffer)) != -1; ) {
+        count += n;
+        if (count > 65536) throw new IOException("Manifest too large");
+        out.write(buffer, 0, n);
+      }
+      manifest = new JSONObject(new String(out.toByteArray(), "UTF-8"));
     }
     if (manifest.getLong("version") < 1) throw new IOException("Bad version");
     for (String key : KEYS) info(manifest, key);
