@@ -347,7 +347,7 @@ final class Places {
             if (layout == null || content.getMaxLines() != 4) return;
             boolean clipped =
                 layout.getLineCount() > 0 && layout.getEllipsisCount(layout.getLineCount() - 1) > 0;
-            read.setVisibility(clipped ? View.VISIBLE : View.GONE);
+            read.post(() -> read.setVisibility(clipped ? View.VISIBLE : View.GONE));
             content.setOnClickListener(clipped ? toggle : null);
             content.setClickable(clipped);
           });
