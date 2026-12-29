@@ -17,8 +17,6 @@ if '--index' in sys.argv:
             text=' '.join((r.get('translatedText') or r.get('text') or r.get('comment') or '').split())
             if not text or re.search(r'@|https?://|www\.|(?:\d[ .()\-]*){8}|(?:line|whatsapp|wechat)\b.{0,8}[:：]',text,re.I):
                 continue
-            if len(text)>200:
-                text=text[:200].rsplit(' ',1)[0]+'…'
             result.append([r['createdAt'][:10],text])
         return sorted(result,reverse=True)
     details={}

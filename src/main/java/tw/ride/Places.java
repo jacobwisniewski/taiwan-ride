@@ -189,7 +189,7 @@ final class Places {
             }
 
             public Object instantiateItem(ViewGroup parent, int index) {
-              ImageView photo = new ImageView(a);
+              ImageView photo = full ? new ZoomPhoto(a) : new ImageView(a);
               photo.setContentDescription(name + " " + (index + 1));
               photo.setBackgroundColor(full ? Color.BLACK : 0xffe7efec);
               photo.setScaleType(scale);
@@ -325,7 +325,32 @@ final class Places {
       date.setPadding(0, a.dp(4), 0, a.dp(8));
       LinearLayout target = i == 0 ? section : more;
       target.addView(content);
-      target.addView(date);
+      content.setMaxLines(4);
+      content.setEllipsize(android.text.TextUtils.TruncateAt.END);
+      LinearLayout footer = a.row();
+      footer.addView(date, new LinearLayout.LayoutParams(0, -2, 1));
+      TextView read = a.button(a.getString(R.string.read_note), null);
+      read.setTextColor(a.accent);
+      read.setVisibility(View.GONE);
+      footer.addView(read, -2, a.dp(48));
+      target.addView(footer);
+      View.OnClickListener toggle =
+          v -> {
+            boolean expand = content.getMaxLines() == 4;
+            content.setMaxLines(expand ? Integer.MAX_VALUE : 4);
+            read.setText(expand ? R.string.collapse_note : R.string.read_note);
+          };
+      read.setOnClickListener(toggle);
+      content.addOnLayoutChangeListener(
+          (view, l, t, r, b, ol, ot, or, ob) -> {
+            android.text.Layout layout = content.getLayout();
+            if (layout == null || content.getMaxLines() != 4) return;
+            boolean clipped =
+                layout.getLineCount() > 0 && layout.getEllipsisCount(layout.getLineCount() - 1) > 0;
+            read.setVisibility(clipped ? View.VISIBLE : View.GONE);
+            content.setOnClickListener(clipped ? toggle : null);
+            content.setClickable(clipped);
+          });
     }
     if (comments.length() > 1) {
       more.setVisibility(View.GONE);

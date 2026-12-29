@@ -54,7 +54,7 @@ public class PlacesTest {
                 java.nio.file.Files.readAllBytes(
                     java.nio.file.Paths.get("src/main/assets/place-notes.json")),
                 "UTF-8"));
-    int excerpts = 0;
+    int notesCount = 0, longNotes = 0;
     java.util.Set<String> links = new java.util.HashSet<>();
     int count = 0, wild = 0;
     try (BufferedReader in =
@@ -92,7 +92,8 @@ public class PlacesTest {
             last = date;
             assertFalse(note.getString(1).contains("@"));
             assertFalse(note.getString(1).contains("://"));
-            excerpts++;
+            notesCount++;
+            if (note.getString(1).length() > 200) longNotes++;
           }
         }
         JSONArray gallery = (JSONArray) photos.remove(key);
@@ -112,7 +113,8 @@ public class PlacesTest {
       }
     }
     assertEquals(0, notes.length());
-    assertEquals(822, excerpts);
+    assertEquals(822, notesCount);
+    assertTrue(longNotes >= 133);
     assertEquals(0, photos.length());
     assertEquals(3342, links.size());
     assertEquals(1361, count);

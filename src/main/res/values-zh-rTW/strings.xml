@@ -89,10 +89,12 @@
   <string-array name="place_types"><item>景點</item><item>住宿</item><item>露營區</item><item>野營</item><item>單車服務</item><item>飲水</item><item>廁所與淋浴</item><item>避雨處</item></string-array>
   <string name="ride_tips">車友建議（%1$d）</string>
   <string name="ride_comments">留言（%1$d）</string>
-  <string name="more_notes">顯示更多</string>
-  <string name="fewer_notes">收合</string>
+  <string name="more_notes">顯示較早的留言</string>
+  <string name="fewer_notes">隱藏較早的留言</string>
   <string name="close_photo">關閉相片</string>
   <string name="locate">我的位置</string>
   <string name="location_missing">無法取得位置。請確認已開啟定位服務，然後再試一次。</string>
   <string name="location_permission">請允許定位權限以顯示目前位置。</string>
+  <string name="read_note">閱讀全文</string>
+  <string name="collapse_note">收合全文</string>
 </resources>
