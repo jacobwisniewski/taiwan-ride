@@ -79,7 +79,6 @@
   <string-array name="hills"><item>Prefer flat</item><item>Balanced</item><item>Ignore hills</item></string-array>
 
   <string name="places">Places</string>
-  <string name="only">Only</string>
   <string name="show_all">Show all</string>
   <string name="hide_all">Hide all</string>
   <string name="photo_pins">Photo pins for sights</string>

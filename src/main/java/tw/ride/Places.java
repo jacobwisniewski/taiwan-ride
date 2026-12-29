@@ -485,24 +485,17 @@ final class Places {
               }));
     list.addView(actions);
     for (int i = 0; i < checks.length; i++) {
-      int index = i;
-      LinearLayout row = a.row();
       Switch b = checks[i] = new Switch(a);
-      b.setText("  " + names[i]);
+      b.setText(names[i]);
+      b.setCompoundDrawablePadding(a.dp(10));
       b.setChecked((mask & (1 << i)) != 0);
       b.setCompoundDrawablesWithIntrinsicBounds(
           new android.graphics.drawable.BitmapDrawable(a.getResources(), icon(i, null, null)),
           null,
           null,
           null);
-      row.addView(b, new LinearLayout.LayoutParams(0, a.dp(49), 1));
-      row.addView(
-          a.button(
-              a.getString(R.string.only),
-              v -> {
-                for (int j = 0; j < checks.length; j++) checks[j].setChecked(j == index);
-              }));
-      list.addView(row);
+      b.setMinimumHeight(a.dp(49));
+      list.addView(b, -1, -2);
     }
     Switch pic = new Switch(a);
     pic.setText(R.string.photo_pins);

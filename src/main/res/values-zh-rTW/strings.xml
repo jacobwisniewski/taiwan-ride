@@ -79,7 +79,6 @@
   <string-array name="hills"><item>偏好平坦</item><item>平衡</item><item>忽略坡度</item></string-array>
 
   <string name="places">地點</string>
-  <string name="only">僅此</string>
   <string name="show_all">全部顯示</string>
   <string name="hide_all">全部隱藏</string>
   <string name="photo_pins">景點相片圖釘</string>
