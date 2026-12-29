@@ -29,4 +29,25 @@ public class PlacesTest {
       if (i == 3) assertEquals(0, counts[i]);
       else assertTrue(counts[i] > 0);
   }
+
+  @Test
+  public void communityIndexExcludesPrivateContent() throws Exception {
+    int count = 0, wild = 0;
+    try (BufferedReader in =
+        new BufferedReader(new FileReader("src/main/assets/waypoints.jsonl"))) {
+      for (String line; (line = in.readLine()) != null; ) {
+        JSONArray row = new JSONArray(line);
+        assertEquals(7, row.length());
+        assertTrue(row.getDouble(0) >= 117 && row.getDouble(0) <= 123);
+        assertTrue(row.getDouble(1) >= 20 && row.getDouble(1) <= 27);
+        assertTrue(row.getInt(2) >= 0 && row.getInt(2) < 8);
+        if (row.getInt(2) == 3) wild++;
+        assertEquals("", row.getString(5));
+        assertEquals("", row.getString(6));
+        count++;
+      }
+    }
+    assertEquals(1361, count);
+    assertEquals(69, wild);
+  }
 }

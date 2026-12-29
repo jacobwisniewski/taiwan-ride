@@ -7,7 +7,13 @@ def records(file):
         yield round(x,6),round(y,6),f['properties']
 def emit(out,x,y,k,name,source,note='',photo=''):
     print(json.dumps([x,y,k,name or '',source,note or '',photo],ensure_ascii=False),file=out)
-if '--private' not in sys.argv:
+# The shared index contains location facts only. Never copy the raw pack to assets.
+if '--index' in sys.argv:
+    with open(root/'Community.jsonl') as source, open('src/main/assets/waypoints.jsonl','w') as out:
+        for line in source:
+            x,y,k,name,origin,_,_=json.loads(line)
+            emit(out,x,y,k,name,origin)
+elif '--private' not in sys.argv:
     with open('src/main/assets/places.jsonl','w') as out:
         types={'viewpoint':0,'lodging':1,'camp_site':2,'bike_shop':4,'bike_repair':4,'water':5,'toilets':6,'shower':6,'shelter':7,'hut':7}
         for x,y,p in records('osm/osm-taiwan-recreation'):

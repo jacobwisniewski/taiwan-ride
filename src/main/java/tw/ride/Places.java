@@ -139,8 +139,10 @@ final class Places {
             List<Feature> rows = new ArrayList<>();
             Map<String, Bitmap> images = new HashMap<>();
             read(a.getAssets().open("places.jsonl"), enabled, rows, images, false);
-            File f = extra;
-            if (f.exists()) read(new FileInputStream(f), enabled, rows, images, show);
+            // A full local pack already contains the indexed locations.
+            InputStream waypoints =
+                extra.exists() ? new FileInputStream(extra) : a.getAssets().open("waypoints.jsonl");
+            read(waypoints, enabled, rows, images, show);
             String json = org.maplibre.geojson.FeatureCollection.fromFeatures(rows).toJson();
             a.runOnUiThread(
                 () -> {
@@ -268,7 +270,7 @@ final class Places {
               v -> {
                 for (int j = 0; j < checks.length; j++) checks[j].setChecked(j == index);
               }));
-      if (i != 3 || extra.exists()) list.addView(row);
+      list.addView(row);
     }
     Switch pic = new Switch(a);
     pic.setText(R.string.photo_pins);
