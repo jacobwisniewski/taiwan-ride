@@ -35,7 +35,7 @@ public class Main extends Activity {
     out.putInt("profile", mode);
     out.putBoolean("remote", online);
     out.putBoolean("roads", roads);
-    out.putBoolean("stations", bikes);
+    out.putBoolean("satellite", satellite);
     ArrayList<String> saved = new ArrayList<>();
     for (Point pin : pins) saved.add(pin.toJson());
     out.putStringArrayList("pins", saved);
@@ -50,9 +50,8 @@ public class Main extends Activity {
   int mode, epoch;
   volatile int hills;
   volatile int request;
-  boolean roads = true, base = true, bikes, mark, online;
+  boolean roads = true, satellite, mark, online;
   final List<Point> pins = new ArrayList<>(), hazards = new ArrayList<>();
-  final List<Feature> stations = new ArrayList<>();
   Network.Ride ride;
   LinearLayout sheet;
   int ink = 0xff182939, accent = 0xff006953;
@@ -238,12 +237,15 @@ public class Main extends Activity {
     if (cm.getActiveNetwork() == null) {
       try {
         JSONObject obj = new JSONObject(json);
-        obj.getJSONObject("sources").remove("tiles");
+        JSONObject sources = obj.getJSONObject("sources");
+        sources.remove("tiles");
+        sources.remove("satellite");
         obj.remove("glyphs");
         JSONArray layers = obj.getJSONArray("layers");
-        for (int i = layers.length() - 1; i >= 0; i--)
-          if (layers.getJSONObject(i).getString("id").startsWith("base-")) layers.remove(i);
-        base = false;
+        for (int i = layers.length() - 1; i >= 0; i--) {
+          String id = layers.getJSONObject(i).getString("id");
+          if (id.startsWith("base-") || id.equals("satellite")) layers.remove(i);
+        }
         return obj.toString();
       } catch (JSONException e) {
         throw new IOException(e);
@@ -299,24 +301,10 @@ public class Main extends Activity {
             n.readGrades(getAssets().open("grades.bin"));
             n.terrain = new Terrain(getAssets().open("heights.bin"), n.count);
             String overview = asset("overview.json");
-            List<Feature> list = new ArrayList<>();
-            {
-              String raw = asset("stations.js");
-              JSONArray a =
-                  new JSONArray(raw.substring(raw.indexOf('['), raw.lastIndexOf(']') + 1));
-              for (int j = 0; j < a.length(); j++) {
-                JSONArray c = a.getJSONArray(j);
-                Feature f = Feature.fromGeometry(Point.fromLngLat(c.getDouble(1), c.getDouble(0)));
-                f.addStringProperty("name", c.getString(2));
-                list.add(f);
-              }
-            }
             runOnUiThread(
                 () -> {
                   if (id != epoch) return;
                   net = n;
-                  stations.clear();
-                  stations.addAll(list);
                   ((GeoJsonSource) style.getSource("overview")).setGeoJson(overview);
                   drawRoads();
                   if (restore != null) {
@@ -324,7 +312,10 @@ public class Main extends Activity {
                     mode = restore.getInt("profile");
                     online = restore.getBoolean("remote");
                     roads = restore.getBoolean("roads", true);
-                    bikes = restore.getBoolean("stations");
+                    satellite =
+                        restore.getBoolean("satellite")
+                            && style != null
+                            && style.getLayer("satellite") != null;
                     ArrayList<String> saved = restore.getStringArrayList("pins");
                     if (saved != null)
                       for (String str : saved) {
@@ -390,12 +381,6 @@ public class Main extends Activity {
       saveHazards();
       return;
     }
-    if (bikes)
-      for (Feature f : stations)
-        if (close(p, (Point) f.geometry())) {
-          Toast.makeText(this, f.getStringProperty("name"), Toast.LENGTH_SHORT).show();
-          return;
-        }
     if (moving < 0 && inserting < 0) {
       for (int i = 0; i < pins.size(); i++)
         if (close(p, pins.get(i))) {
@@ -457,7 +442,7 @@ public class Main extends Activity {
               } else {
                 saveEdit();
                 pins.remove(index);
-                calculate();
+                calculate(true);
               }
             })
         .show();
@@ -521,7 +506,7 @@ public class Main extends Activity {
     if (moving >= 0) pins.set(i, p);
     else pins.add(i, p);
     moving = inserting = -1;
-    calculate();
+    calculate(true);
   }
 
   boolean close(Point a, Point b) {
@@ -598,8 +583,13 @@ public class Main extends Activity {
   }
 
   void calculate() {
+    calculate(false);
+  }
+
+  void calculate(boolean reject) {
     pending = -1;
     int id = ++request;
+    failed = false;
     ride = null;
     render();
     if (pins.size() < 2) return;
@@ -620,9 +610,14 @@ public class Main extends Activity {
                 if (id != request) return;
                 if (r == null) {
                   toast(R.string.failed);
-                  if (history.canUndo()) history.rollback(pins);
-                  else pins.remove(pins.size() - 1);
-                  calculate();
+                  if (reject) {
+                    if (history.canUndo()) history.rollback(pins);
+                    else pins.remove(pins.size() - 1);
+                    calculate();
+                    return;
+                  }
+                  failed = true;
+                  render();
                   return;
                 }
                 if (!remote) choices[profile] = r;
@@ -667,6 +662,14 @@ public class Main extends Activity {
             .openConnection();
     c.setConnectTimeout(10000);
     c.setReadTimeout(12000);
+    c.setRequestProperty("User-Agent", "TaiwanRide/Android");
+    if (c instanceof HttpURLConnection) {
+      HttpURLConnection h = (HttpURLConnection) c;
+      int status = h.getResponseCode();
+      if (status != 200)
+        throw new IOException(
+            "OSRM " + status + " " + h.getResponseMessage() + " " + c.getHeaderField(0));
+    }
     JSONObject route =
         new JSONObject(read(c.getInputStream())).getJSONArray("routes").getJSONObject(0);
     Network.Ride r = new Network.Ride();
@@ -794,97 +797,207 @@ public class Main extends Activity {
         });
   }
 
-  void options(View v) {
-    PopupMenu menu = new PopupMenu(this, v);
-    if (!online)
-      menu.getMenu()
-          .add(
-              0,
-              R.string.terrain,
-              0,
-              getString(R.string.terrain) + " · " + array(R.array.hills)[hills]);
-    if (ride != null)
-      menu.getMenu()
-          .add(0, R.string.export_gpx, 0, R.string.export_gpx)
-          .setEnabled(pendingGpx == null);
-    for (int id :
-        new int[] {
-          R.string.roads,
-          R.string.base,
-          R.string.bikes,
-          R.string.hazard,
-          R.string.online,
-          R.string.about,
-          R.string.updates
-        }) {
-      MenuItem item = menu.getMenu().add(0, id, 0, id);
-      if (id != R.string.updates && id != R.string.about && id != R.string.hazard)
-        item.setCheckable(true)
-            .setChecked(
-                id == R.string.roads
-                    ? roads
-                    : id == R.string.base ? base : id == R.string.bikes ? bikes : online);
+  boolean connected() {
+    android.net.ConnectivityManager cm = getSystemService(android.net.ConnectivityManager.class);
+    return cm != null && cm.getActiveNetwork() != null;
+  }
+
+  void setSatellite(boolean on) {
+    if (on == satellite) return;
+    if (on && !connected()) {
+      toast(R.string.satellite_offline);
+      return;
     }
-    menu.setOnMenuItemClickListener(
-        item -> {
-          int id = item.getItemId();
-          if (id == R.string.terrain) {
-            new AlertDialog.Builder(this)
-                .setTitle(R.string.terrain)
-                .setSingleChoiceItems(
-                    array(R.array.hills),
-                    hills,
-                    (dialog, i) -> {
-                      dialog.dismiss();
-                      if (i == hills) return;
-                      hills = i;
-                      getPreferences(0).edit().putInt("hills", i).apply();
-                      choices = new Network.Ride[3];
-                      if (pins.size() >= 2) calculate();
-                    })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
-            return true;
+    satellite = on;
+    if (on && (style == null || style.getLayer("satellite") == null)) {
+      recreate();
+      return;
+    }
+    render();
+  }
+
+  void chooseTerrain() {
+    new AlertDialog.Builder(this)
+        .setTitle(R.string.terrain)
+        .setSingleChoiceItems(
+            array(R.array.hills),
+            hills,
+            (dialog, i) -> {
+              dialog.dismiss();
+              if (i == hills) return;
+              hills = i;
+              getPreferences(0).edit().putInt("hills", i).apply();
+              choices = new Network.Ride[3];
+              if (pins.size() >= 2) calculate();
+            })
+        .setNegativeButton(android.R.string.cancel, null)
+        .show();
+  }
+
+  void optionAction(LinearLayout panel, int title, Runnable action) {
+    LinearLayout line = row();
+    line.setBackground(
+        new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x14006953), null, null));
+    TextView label = text(getString(title), 15, ink);
+    label.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+    label.setPadding(dp(4), 0, 0, 0);
+    line.addView(label, new LinearLayout.LayoutParams(0, -1, 1));
+    line.setOnClickListener(v -> action.run());
+    panel.addView(line, -1, dp(44));
+  }
+
+  void options(View anchor) {
+    Dialog dialog = new Dialog(this);
+    dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+    Window window = dialog.getWindow();
+    window.setBackgroundDrawable(
+        new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+    window.setGravity(Gravity.BOTTOM);
+    window.setDimAmount(.18f);
+    dialog.setCanceledOnTouchOutside(true);
+    LinearLayout panel = new LinearLayout(this);
+    panel.setOrientation(LinearLayout.VERTICAL);
+    panel.setBackground(bg(0xffffffff, 26));
+    panel.setClipToOutline(true);
+    int pad = dp(20);
+    panel.setPadding(pad, dp(8), pad, dp(12));
+
+    LinearLayout heading = row();
+    TextView title = text(getString(R.string.layers), 21, ink);
+    title.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+    flex(heading, title, 48);
+    action(heading, R.drawable.ic_clear_route, android.R.string.cancel, v -> dialog.dismiss());
+    panel.addView(heading, -1, dp(48));
+
+    LinearLayout styles = row();
+    styles.setBackground(bg(0xffedf1f2, 18));
+    TextView[] tabs = new TextView[2];
+    Runnable paintTabs =
+        () -> {
+          for (int i = 0; i < tabs.length; i++) {
+            boolean selected = (i == 1) == satellite;
+            tabs[i].setBackground(bg(selected ? accent : 0, 18));
+            tabs[i].setTextColor(selected ? -1 : ink);
           }
-          if (id == R.string.export_gpx) {
-            exportTrack();
-            return true;
-          }
-          if (id == R.string.roads) roads = !roads;
-          if (id == R.string.base) {
-            if (style.getSource("tiles") == null) {
-              recreate();
-              return true;
-            }
-            base = !base;
-          }
-          if (id == R.string.bikes) {
-            if (!bikes)
-              map.moveCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(25.047, 121.517), 14));
-            bikes = !bikes;
-          }
-          if (id == R.string.hazard) {
-            moving = inserting = -1;
-            mark = !mark;
-          }
-          if (id == R.string.online) {
-            online = !online;
-            reset();
-          }
-          if (id == R.string.updates) {
-            updates.check(true);
-            return true;
-          }
-          if (id == R.string.about)
-            new AlertDialog.Builder(this)
-                .setTitle(R.string.about)
-                .setMessage(R.string.help)
-                .setPositiveButton(android.R.string.ok, null)
-                .show();
+        };
+    for (int i = 0; i < 2; i++) {
+      final boolean sat = i == 1;
+      TextView tab =
+          button(
+              getString(sat ? R.string.map_satellite : R.string.map_streets),
+              v -> {
+                setSatellite(sat);
+                paintTabs.run();
+              });
+      tab.setPadding(0, 0, 0, 0);
+      tab.setTextSize(14);
+      tabs[i] = tab;
+      flex(styles, tab, 44);
+    }
+    paintTabs.run();
+    panel.addView(styles, -1, dp(44));
+
+    Switch stress = new Switch(this);
+    stress.setText(R.string.roads);
+    stress.setTextSize(15);
+    stress.setTextColor(ink);
+    stress.setPadding(dp(4), 0, 0, 0);
+    stress.setChecked(roads);
+    stress.setMinimumHeight(dp(48));
+    stress.setOnCheckedChangeListener(
+        (b, c) -> {
+          roads = c;
           render();
-          return true;
         });
-    menu.show();
+    panel.addView(stress, -1, dp(48));
+
+    if (!online) {
+      LinearLayout terrain = row();
+      terrain.setBackground(
+          new android.graphics.drawable.RippleDrawable(
+              android.content.res.ColorStateList.valueOf(0x14006953), null, null));
+      TextView terrainLabel = text(getString(R.string.terrain), 15, ink);
+      terrainLabel.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+      terrainLabel.setPadding(dp(4), 0, 0, 0);
+      terrain.addView(terrainLabel, new LinearLayout.LayoutParams(0, -1, 1));
+      terrain.addView(text(array(R.array.hills)[hills], 14, 0xff52656c), -2, -1);
+      ImageView chevron = new ImageView(this);
+      chevron.setImageResource(R.drawable.ic_chevron_right);
+      terrain.addView(chevron, dp(32), dp(44));
+      terrain.setOnClickListener(
+          v -> {
+            dialog.dismiss();
+            chooseTerrain();
+          });
+      panel.addView(terrain, -1, dp(46));
+    }
+
+    Switch remote = new Switch(this);
+    remote.setText(R.string.online);
+    remote.setTextSize(15);
+    remote.setTextColor(ink);
+    remote.setPadding(dp(4), 0, 0, 0);
+    remote.setChecked(online);
+    remote.setMinimumHeight(dp(48));
+    remote.setOnCheckedChangeListener(
+        (b, c) -> {
+          dialog.dismiss();
+          if (c == online) return;
+          online = c;
+          moving = inserting = -1;
+          mark = false;
+          choices = new Network.Ride[3];
+          itinerary = Collections.emptyList();
+          calculate();
+        });
+    panel.addView(remote, -1, dp(48));
+
+    View divider = new View(this);
+    divider.setBackgroundColor(0xffedf1f2);
+    LinearLayout.LayoutParams line = new LinearLayout.LayoutParams(-1, dp(1));
+    line.setMargins(0, dp(6), 0, dp(6));
+    panel.addView(divider, line);
+
+    if (ride != null)
+      optionAction(
+          panel,
+          R.string.export_gpx,
+          () -> {
+            dialog.dismiss();
+            exportTrack();
+          });
+    optionAction(
+        panel,
+        R.string.hazard,
+        () -> {
+          dialog.dismiss();
+          moving = inserting = -1;
+          mark = !mark;
+          render();
+        });
+    optionAction(
+        panel,
+        R.string.about,
+        () -> {
+          dialog.dismiss();
+          details();
+        });
+    optionAction(
+        panel,
+        R.string.updates,
+        () -> {
+          dialog.dismiss();
+          updates.check(true);
+        });
+
+    dialog.setContentView(panel);
+    dialog.show();
+    window.setLayout(
+        Math.min(dp(540), getResources().getDisplayMetrics().widthPixels - dp(24)), -2);
+    WindowManager.LayoutParams params = window.getAttributes();
+    params.y = dp(14);
+    window.setAttributes(params);
   }
 
   String distance(double m) {
@@ -904,7 +1017,7 @@ public class Main extends Activity {
     return value > 0 ? "+" : value < 0 ? "−" : "";
   }
 
-  boolean expanded;
+  boolean expanded, failed;
   int pending = -1;
 
   void switchProfile(int k) {
@@ -1005,12 +1118,20 @@ public class Main extends Activity {
     for (Point h : hazards) flags.add(Feature.fromGeometry(h));
 
     source("hazards", flags);
-    source("bikes", bikes ? stations : Collections.emptyList());
     source("route", ride == null ? Collections.emptyList() : ride.lines);
-    for (Layer layer : style.getLayers())
-      if (layer.getId().startsWith("base-"))
-        layer.setProperties(visibility(base ? "visible" : "none"));
-    style.getLayer("arteries").setProperties(visibility(roads ? "visible" : "none"));
+    Layer satelliteLayer = style.getLayer("satellite");
+    if (satelliteLayer != null)
+      satelliteLayer.setProperties(visibility(satellite ? "visible" : "none"));
+    for (Layer layer : style.getLayers()) {
+      String id = layer.getId();
+      if (id.startsWith("base-")) {
+        boolean label = id.equals("base-place") || id.equals("base-transportation_name");
+        layer.setProperties(visibility(!satellite || label ? "visible" : "none"));
+      }
+    }
+    style
+        .getLayer("arteries")
+        .setProperties(visibility(roads && !satellite ? "visible" : "none"));
     style
         .getLayer("network")
         .setProperties(
@@ -1023,7 +1144,7 @@ public class Main extends Activity {
             ? summary(ride)
             : getString(
                 pins.size() >= 2
-                    ? R.string.routing
+                    ? failed ? R.string.no_route : R.string.routing
                     : net == null
                         ? R.string.loading
                         : pins.isEmpty() ? R.string.start : R.string.finish);

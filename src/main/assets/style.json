@@ -5,6 +5,15 @@
       "type": "vector",
       "url": "https://tiles.openfreemap.org/planet"
     },
+    "satellite": {
+      "type": "raster",
+      "tiles": [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+      ],
+      "tileSize": 256,
+      "maxzoom": 19,
+      "attribution": "Esri, Maxar, Earthstar Geographics, and the GIS User Community"
+    },
     "roads": {
       "type": "geojson",
       "data": {
@@ -20,13 +29,6 @@
       }
     },
     "dots": {
-      "type": "geojson",
-      "data": {
-        "type": "FeatureCollection",
-        "features": []
-      }
-    },
-    "bikes": {
       "type": "geojson",
       "data": {
         "type": "FeatureCollection",
@@ -84,6 +86,18 @@
       "paint": {
         "line-width": 0.7,
         "line-color": "#b9afa0"
+      }
+    },
+    {
+      "id": "satellite",
+      "type": "raster",
+      "source": "satellite",
+      "layout": {
+        "visibility": "none"
+      },
+      "paint": {
+        "raster-opacity": 0.97,
+        "raster-fade-duration": 180
       }
     },
     {
@@ -350,17 +364,6 @@
         ],
         "line-width": 5,
         "line-opacity": 1
-      }
-    },
-    {
-      "id": "bikes",
-      "type": "circle",
-      "source": "bikes",
-      "paint": {
-        "circle-color": "#079485",
-        "circle-radius": 4,
-        "circle-stroke-color": "#ffffff",
-        "circle-stroke-width": 2.5
       }
     },
     {

@@ -12,11 +12,10 @@
   </string-array>
   <string name="layers">Map options</string>
   <string name="roads">Traffic stress</string>
-  <string name="base">Online street map</string>
-  <string name="bikes">Taipei YouBike stations</string>
   <string name="hazard">Mark a hazard</string>
   <string name="remove">Remove this hazard?</string>
   <string name="mark">Tap the hazard location</string>
+  <string name="no_route">No route found</string>
   <string name="start">Tap a road to start</string>
   <string name="finish">Tap your destination</string>
   <string name="loading">Loading…</string>
@@ -78,6 +77,9 @@
   <string name="slopes">Descent %1$s · Max climb %2$s over 100 m\nOrange · %3$s above 8%%</string>
   <string-array name="hills"><item>Prefer flat</item><item>Balanced</item><item>Ignore hills</item></string-array>
 
+  <string name="map_streets">Streets</string>
+  <string name="map_satellite">Satellite</string>
+  <string name="satellite_offline">Satellite imagery needs an internet connection.</string>
   <string name="places">Places</string>
   <string name="show_all">Show all</string>
   <string name="hide_all">Hide all</string>

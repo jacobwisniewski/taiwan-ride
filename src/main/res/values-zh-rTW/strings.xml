@@ -12,11 +12,10 @@
   </string-array>
   <string name="layers">地圖選項</string>
   <string name="roads">交通壓力</string>
-  <string name="base">線上街道圖</string>
-  <string name="bikes">台北 YouBike 站點</string>
   <string name="hazard">標記危險</string>
   <string name="remove">移除此危險標記？</string>
   <string name="mark">點選危險地點</string>
+  <string name="no_route">找不到路線</string>
   <string name="start">點選道路設定起點</string>
   <string name="finish">點選目的地</string>
   <string name="loading">載入中…</string>
@@ -78,6 +77,9 @@
   <string name="slopes">下降 %1$s · 100 公尺最大上坡 %2$s\n橘色 · 超過 8%% 的上坡 %3$s</string>
   <string-array name="hills"><item>偏好平坦</item><item>平衡</item><item>忽略坡度</item></string-array>
 
+  <string name="map_streets">街道</string>
+  <string name="map_satellite">衛星</string>
+  <string name="satellite_offline">衛星影像需要網路連線。</string>
   <string name="places">地點</string>
   <string name="show_all">全部顯示</string>
   <string name="hide_all">全部隱藏</string>

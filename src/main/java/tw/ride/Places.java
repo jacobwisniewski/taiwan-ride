@@ -640,53 +640,120 @@ final class Places {
     return true;
   }
 
+  TextView link(int label, View.OnClickListener action) {
+    TextView v = a.text(a.getString(label), 13, a.accent);
+    v.setPadding(a.dp(10), 0, a.dp(10), 0);
+    v.setBackground(
+        new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x14006953), null, null));
+    v.setOnClickListener(action);
+    return v;
+  }
+
+  View filterRow(int kind, String label, Switch sw) {
+    LinearLayout row = a.row();
+    row.setBackground(
+        new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x14006953), null, null));
+    if (kind >= 0) {
+      ImageView icon = new ImageView(a);
+      icon.setImageDrawable(
+          new android.graphics.drawable.BitmapDrawable(
+              a.getResources(), icon(kind, null, null)));
+      row.addView(icon, a.dp(28), a.dp(26));
+    } else row.addView(new View(a), a.dp(28), a.dp(1));
+    TextView name = a.text(label, 15, a.ink);
+    name.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+    name.setPadding(a.dp(10), 0, 0, 0);
+    row.addView(name, new LinearLayout.LayoutParams(0, -1, 1));
+    sw.setPadding(0, 0, 0, 0);
+    sw.setContentDescription(label);
+    row.addView(sw, -2, -2);
+    row.setOnClickListener(v -> sw.toggle());
+    return row;
+  }
+
   void filters() {
+    Dialog dialog = new Dialog(a);
+    dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+    Window window = dialog.getWindow();
+    window.setBackgroundDrawable(
+        new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+    window.setGravity(Gravity.BOTTOM);
+    window.setDimAmount(.18f);
+    dialog.setCanceledOnTouchOutside(true);
+    LinearLayout panel = new LinearLayout(a);
+    panel.setOrientation(LinearLayout.VERTICAL);
+    panel.setBackground(a.bg(Color.WHITE, 26));
+    panel.setClipToOutline(true);
+    int pad = a.dp(20);
+    panel.setPadding(pad, a.dp(8), pad, a.dp(12));
+
+    Switch[] checks = new Switch[names.length];
+    LinearLayout heading = a.row();
+    TextView title = a.text(a.getString(R.string.places), 21, a.ink);
+    title.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+    a.flex(heading, title, 48);
+    heading.addView(
+        link(
+            R.string.show_all,
+            v -> {
+              for (Switch b : checks) if (b != null) b.setChecked(true);
+            }),
+        -2,
+        a.dp(48));
+    heading.addView(
+        link(
+            R.string.hide_all,
+            v -> {
+              for (Switch b : checks) if (b != null) b.setChecked(false);
+            }),
+        -2,
+        a.dp(48));
+    panel.addView(heading, -1, a.dp(48));
+
     LinearLayout list = new LinearLayout(a);
     list.setOrientation(LinearLayout.VERTICAL);
-    int pad = a.dp(16);
-    list.setPadding(pad, 0, pad, 0);
-    Switch[] checks = new Switch[names.length];
-    LinearLayout actions = a.row();
-    for (int value : new int[] {255, 0})
-      actions.addView(
-          a.button(
-              a.getString(value == 0 ? R.string.hide_all : R.string.show_all),
-              v -> {
-                for (Switch b : checks) b.setChecked(value != 0);
-              }));
-    list.addView(actions);
     for (int i = 0; i < checks.length; i++) {
-      Switch b = checks[i] = new Switch(a);
-      b.setText(names[i]);
-      b.setCompoundDrawablePadding(a.dp(10));
-      b.setChecked((mask & (1 << i)) != 0);
-      b.setCompoundDrawablesWithIntrinsicBounds(
-          new android.graphics.drawable.BitmapDrawable(a.getResources(), icon(i, null, null)),
-          null,
-          null,
-          null);
-      b.setMinimumHeight(a.dp(49));
-      list.addView(b, -1, -2);
+      Switch sw = new Switch(a);
+      sw.setChecked((mask & (1 << i)) != 0);
+      checks[i] = sw;
+      list.addView(filterRow(i, names[i], sw), -1, a.dp(46));
     }
     Switch pic = new Switch(a);
-    pic.setText(R.string.photo_pins);
     pic.setChecked(photos);
-    list.addView(pic, -1, a.dp(48));
+    list.addView(filterRow(-1, a.getString(R.string.photo_pins), pic), -1, a.dp(46));
+
     ScrollView scroll = new ScrollView(a);
     scroll.addView(list);
-    new AlertDialog.Builder(a)
-        .setTitle(R.string.places)
-        .setView(scroll)
-        .setPositiveButton(
+    int maxList = Math.max(a.dp(46 * 4), a.getResources().getDisplayMetrics().heightPixels
+        - a.dp(196));
+    panel.addView(scroll, -1, Math.min(a.dp(46 * (checks.length + 1)), maxList));
+
+    LinearLayout footer = a.row();
+    footer.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+    footer.addView(link(android.R.string.cancel, v -> dialog.dismiss()), -2, a.dp(48));
+    footer.addView(
+        link(
             android.R.string.ok,
-            (d, i) -> {
+            v -> {
               mask = 0;
               for (int j = 0; j < checks.length; j++) if (checks[j].isChecked()) mask |= 1 << j;
               photos = pic.isChecked();
               prefs.edit().putInt("places", mask).putBoolean("pictures", photos).apply();
+              dialog.dismiss();
               refresh();
-            })
-        .setNegativeButton(android.R.string.cancel, null)
-        .show();
+            }),
+        -2,
+        a.dp(48));
+    panel.addView(footer, -1, a.dp(48));
+
+    dialog.setContentView(panel);
+    dialog.show();
+    window.setLayout(
+        Math.min(a.dp(540), a.getResources().getDisplayMetrics().widthPixels - a.dp(24)), -2);
+    WindowManager.LayoutParams params = window.getAttributes();
+    params.y = a.dp(14);
+    window.setAttributes(params);
   }
 }
