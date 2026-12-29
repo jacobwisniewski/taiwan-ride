@@ -20,6 +20,7 @@ public class PlacesTest {
   @Test
   public void offlinePlacesUsePublicSourcesAndValidCoordinates() throws Exception {
     int[] counts = new int[8];
+    int total = 0, merged = 0;
     try (BufferedReader reader =
         new BufferedReader(
             new InputStreamReader(new FileInputStream("src/main/assets/places.jsonl"), "UTF-8"))) {
@@ -29,15 +30,22 @@ public class PlacesTest {
         assertTrue(row.getDouble(0) >= 118 && row.getDouble(0) <= 122.1);
         assertTrue(row.getDouble(1) >= 21.8 && row.getDouble(1) <= 26.5);
         counts[row.getInt(2)]++;
+        total++;
+        String source = row.getString(4);
         assertTrue(
-            row.getString(4).equals("© OpenStreetMap contributors")
-                || row.getString(4).equals("Taiwan Tourism Administration"));
+            source.equals("© OpenStreetMap contributors")
+                || source.equals("Taiwan Tourism Administration")
+                || source.equals("© OpenStreetMap contributors · Taiwan Tourism Administration"));
+        if (source.contains(" · ")) merged++;
         assertEquals("", row.getString(6));
       }
     }
     for (int i = 0; i < counts.length; i++)
       if (i == 3) assertEquals(0, counts[i]);
       else assertTrue(counts[i] > 0);
+    assertEquals(22444, total);
+    assertEquals(2291, counts[2]);
+    assertEquals(155, merged);
   }
 
   @Test
