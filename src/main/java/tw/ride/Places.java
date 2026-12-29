@@ -629,7 +629,6 @@ final class Places {
             + " · "
             + credit
             + votes
-            + (k == 3 ? "\n\n" + a.getString(R.string.unverified) : "")
             + (note.isEmpty() ? "" : "\n\n" + note);
     showPlace(
         title.isEmpty() ? names[k] : title,

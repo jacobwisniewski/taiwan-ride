@@ -326,7 +326,11 @@ public class Main extends Activity {
                     roads = restore.getBoolean("roads", true);
                     bikes = restore.getBoolean("stations");
                     ArrayList<String> saved = restore.getStringArrayList("pins");
-                    if (saved != null) for (String str : saved) pins.add(Point.fromJson(str));
+                    if (saved != null)
+                      for (String str : saved) {
+                        saveEdit();
+                        pins.add(Point.fromJson(str));
+                      }
                     restore = null;
                     calculate();
                     return;
@@ -354,7 +358,7 @@ public class Main extends Activity {
   void reset() {
     expanded = false;
     pending = -1;
-    history.clear();
+    history.reset();
     moving = -1;
     inserting = -1;
     pins.clear();
@@ -420,24 +424,24 @@ public class Main extends Activity {
     place(p);
   }
 
-  final Deque<List<Point>> history = new ArrayDeque<>();
+  final RouteHistory history = new RouteHistory();
   int moving = -1, inserting = -1, drag = -1;
   float downX, downY;
   boolean dragged;
 
   void saveEdit() {
-    history.push(new ArrayList<>(pins));
-    if (history.size() > 50) history.removeLast();
+    history.save(pins);
   }
 
   void undo() {
     moving = inserting = -1;
-    if (history.isEmpty()) {
-      if (!pins.isEmpty()) pins.remove(pins.size() - 1);
-    } else {
-      pins.clear();
-      pins.addAll(history.pop());
-    }
+    history.undo(pins);
+    calculate();
+  }
+
+  void redo() {
+    moving = inserting = -1;
+    history.redo(pins);
     calculate();
   }
 
@@ -616,7 +620,9 @@ public class Main extends Activity {
                 if (id != request) return;
                 if (r == null) {
                   toast(R.string.failed);
-                  undo();
+                  if (history.canUndo()) history.rollback(pins);
+                  else pins.remove(pins.size() - 1);
+                  calculate();
                   return;
                 }
                 if (!remote) choices[profile] = r;
@@ -1026,44 +1032,25 @@ public class Main extends Activity {
     label.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
     label.setPadding(dp(6), 0, 0, 0);
     if (ride != null && !online && !mark && moving < 0 && inserting < 0) {
-      label.append(expanded ? "  ▴" : "  ▾");
+
       label.setMaxLines(1);
       label.setHorizontallyScrolling(false);
       label.setAutoSizeTextTypeUniformWithConfiguration(
           10, 17, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
-      label.setOnClickListener(
-          v -> {
-            expanded = !expanded;
-            render();
-            sheet.post(() -> map.scrollBy(0, dp(expanded ? -111 : 111)));
-          });
+      label.setOnClickListener(v -> toggleDetails());
       label.setContentDescription(
           heading + " " + getString(expanded ? R.string.collapse : R.string.expand));
     }
     flex(title, label, 48);
+    boolean editing = !mark && moving < 0 && inserting < 0;
+    boolean preview = editing && ride != null && !online;
+    if (editing && (history.canUndo() || history.canRedo() || !pins.isEmpty()))
+      editActions(title);
     if (mark || !pins.isEmpty()) {
-      if (pins.size() >= 2 && !mark && moving < 0 && inserting < 0)
-        action(
-            title,
-            "↶",
-            R.string.undo,
-            v -> {
-              undo();
-            });
-      if (pins.size() >= 2 && !mark && moving < 0 && inserting < 0)
-        action(
-            title,
-            "⇄",
-            R.string.reverse,
-            v -> {
-              saveEdit();
-              Collections.reverse(pins);
-              calculate();
-            });
       action(
           title,
-          "×",
-          R.string.clear,
+          R.drawable.ic_clear_route,
+          editing ? R.string.clear : android.R.string.cancel,
           v -> {
             if (moving >= 0 || inserting >= 0) {
               moving = inserting = -1;
@@ -1073,9 +1060,14 @@ public class Main extends Activity {
             if (mark) {
               mark = false;
               render();
-            } else reset();
+            } else {
+              saveEdit();
+              pins.clear();
+              expanded = false;
+              calculate();
+            }
           });
-    } else if (!online) {
+    } else if (!online && !history.canRedo() && !history.canUndo()) {
       TextView key = text("ⓘ", 20, accent);
       key.setContentDescription(getString(R.string.about));
       key.setOnClickListener(v -> details());
@@ -1133,7 +1125,26 @@ public class Main extends Activity {
           bar.addView(
               part, new LinearLayout.LayoutParams(0, -1, (float) (ride.totals[i] / ride.distance)));
         }
-        if (expanded) showElevation();
+        if (preview) {
+          LinearLayout toggle = row();
+          toggle.setContentDescription(getString(expanded ? R.string.collapse : R.string.expand));
+          toggle.setOnClickListener(v -> toggleDetails());
+          if (!expanded) flex(toggle, new ProfileView(this, ride, true), 36);
+          else {
+            int peak = 0;
+            for (double[] point : ride.profile) peak = Math.max(peak, (int) point[1]);
+            TextView elevation = text(getString(R.string.elevation, peak), 13, ink);
+            elevation.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            elevation.setPadding(dp(6), 0, 0, 0);
+            flex(toggle, elevation, 48);
+          }
+          ImageView arrow = new ImageView(this);
+          arrow.setImageResource(R.drawable.ic_expand_route);
+          arrow.setRotation(expanded ? 180 : 0);
+          toggle.addView(arrow, dp(48), dp(48));
+          sheet.addView(toggle, -1, dp(48));
+          if (expanded) showElevation();
+        }
       }
     } else
       sheet.addView(
@@ -1148,11 +1159,6 @@ public class Main extends Activity {
   }
 
   void showElevation() {
-    int peak = 0;
-    for (double[] point : ride.profile) peak = Math.max(peak, (int) point[1]);
-    TextView elevation = text(getString(R.string.elevation, peak), 13, ink);
-    elevation.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-    sheet.addView(elevation, -1, dp(32));
     sheet.addView(new ProfileView(this, ride), -1, dp(100));
     String grade = ride.distance < 100 ? "—" : getString(R.string.grade, ride.maxGrade);
     TextView slopes =
@@ -1171,11 +1177,33 @@ public class Main extends Activity {
     sheet.addView(stats, -1, dp(48));
   }
 
-  void action(LinearLayout l, String symbol, int id, View.OnClickListener f) {
-    TextView t = button(symbol, f);
-    t.setContentDescription(getString(id));
-    t.setTextSize(22);
-    l.addView(t, dp(48), dp(48));
+  void toggleDetails() {
+    int oldHeight = sheet.getHeight();
+    expanded = !expanded;
+    render();
+    sheet.post(() -> map.scrollBy(0, (oldHeight - sheet.getHeight()) / 2f));
+  }
+
+  void editActions(LinearLayout row) {
+    action(row, R.drawable.ic_undo, R.string.undo, v -> undo()).setEnabled(history.canUndo());
+    action(row, R.drawable.ic_redo, R.string.redo, v -> redo()).setEnabled(history.canRedo());
+  }
+
+  ImageButton action(LinearLayout l, int icon, int id, View.OnClickListener f) {
+    ImageButton b = new ImageButton(this);
+    b.setImageResource(icon);
+    b.setPadding(0, 0, 0, 0);
+    b.setImageTintList(
+        new android.content.res.ColorStateList(
+            new int[][] {{-android.R.attr.state_enabled}, {}}, new int[] {0xffb6c3c5, ink}));
+    b.setBackground(
+        new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x22006953), null, null));
+    b.setContentDescription(getString(id));
+    b.setTooltipText(getString(id));
+    b.setOnClickListener(f);
+    l.addView(b, dp(48), dp(48));
+    return b;
   }
 
   void details() {
@@ -1207,8 +1235,7 @@ public class Main extends Activity {
 
   public void onBackPressed() {
     if (expanded && ride != null && moving < 0 && inserting < 0 && !mark) {
-      expanded = false;
-      render();
+      toggleDetails();
       return;
     }
     if (moving >= 0 || inserting >= 0) {
@@ -1219,7 +1246,7 @@ public class Main extends Activity {
     if (mark) {
       mark = false;
       render();
-    } else if (!pins.isEmpty()) {
+    } else if (!pins.isEmpty() && history.canUndo()) {
       undo();
     } else super.onBackPressed();
   }
