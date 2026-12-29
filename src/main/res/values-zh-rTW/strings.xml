@@ -88,6 +88,4 @@
   <string name="add_place">新增停靠點</string>
   <string name="unverified">尚未確認是否允許露營。請查閱當地規定並先取得同意。</string>
   <string-array name="place_types"><item>景點</item><item>住宿</item><item>露營區</item><item>野營</item><item>單車服務</item><item>飲水</item><item>廁所與淋浴</item><item>避雨處</item></string-array>
-  <string name="prev_photo">上一張</string>
-  <string name="next_photo">下一張</string>
 </resources>

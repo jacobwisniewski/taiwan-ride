@@ -88,6 +88,4 @@
   <string name="add_place">Add stop</string>
   <string name="unverified">Camping permission is unknown. Check local rules and ask before pitching a tent.</string>
   <string-array name="place_types"><item>Sights</item><item>Lodging</item><item>Campsites</item><item>Wild camping</item><item>Bike services</item><item>Water</item><item>Toilets &amp; showers</item><item>Shelters</item></string-array>
-  <string name="prev_photo">Previous</string>
-  <string name="next_photo">Next</string>
 </resources>

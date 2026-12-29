@@ -8,6 +8,7 @@ import android.content.*;
 import android.graphics.*;
 import android.view.*;
 import android.widget.*;
+import androidx.viewpager.widget.*;
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.request.target.CustomTarget;
@@ -135,67 +136,148 @@ final class Places {
     }
   }
 
-  class Gallery extends LinearLayout {
-    final JSONArray urls;
-    final ImageView picture = new ImageView(a);
-    final TextView counter = new TextView(a);
-    int position;
+  class Gallery extends FrameLayout {
+    final ViewPager pager = new ViewPager(a);
 
     Gallery(JSONArray urls, String name) {
       super(a);
-      this.urls = urls;
-      setOrientation(VERTICAL);
-      picture.setContentDescription(name);
-      picture.setBackgroundColor(0xffeff2f2);
-      picture.setScaleType(ImageView.ScaleType.FIT_CENTER);
-      addView(
-          picture, -1, Math.min(a.dp(232), a.getResources().getDisplayMetrics().heightPixels / 3));
-      counter.setGravity(Gravity.CENTER);
-      LinearLayout nav = a.row();
-      if (urls.length() > 1)
-        nav.addView(a.button(a.getString(R.string.prev_photo), v -> display(position - 1)));
-      nav.addView(counter, new LinearLayout.LayoutParams(0, a.dp(48), 1));
-      if (urls.length() > 1)
-        nav.addView(a.button(a.getString(R.string.next_photo), v -> display(position + 1)));
-      addView(nav);
-      display(0);
-    }
+      addView(pager, -1, -1);
+      pager.setAdapter(
+          new PagerAdapter() {
+            public int getCount() {
+              return urls.length();
+            }
 
-    void display(int i) {
-      position = (i + urls.length()) % urls.length();
-      counter.setText((position + 1) + " / " + urls.length());
-      picture.setOnClickListener(v -> display(position + 1));
-      Glide.with(a)
-          .asBitmap()
-          .load(urls.optString(position))
-          .diskCacheStrategy(DiskCacheStrategy.DATA)
-          .override(1280, 1024)
-          .fitCenter()
-          .listener(
-              new com.bumptech.glide.request.RequestListener<Bitmap>() {
-                public boolean onLoadFailed(
-                    com.bumptech.glide.load.engine.GlideException e,
-                    Object model,
-                    com.bumptech.glide.request.target.Target<Bitmap> t,
-                    boolean first) {
-                  counter.setText(R.string.retry);
-                  picture.setOnClickListener(v -> display(position));
-                  counter.setOnClickListener(v -> display(position));
-                  return false;
-                }
+            public boolean isViewFromObject(View v, Object item) {
+              return v == item;
+            }
 
-                public boolean onResourceReady(
-                    Bitmap b,
-                    Object model,
-                    com.bumptech.glide.request.target.Target<Bitmap> t,
-                    com.bumptech.glide.load.DataSource src,
-                    boolean first) {
-                  counter.setOnClickListener(null);
-                  return false;
-                }
-              })
-          .into(picture);
+            public Object instantiateItem(ViewGroup parent, int index) {
+              ImageView photo = new ImageView(a);
+              photo.setContentDescription(name + " " + (index + 1));
+              photo.setBackgroundColor(0xffe7efec);
+              photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+              parent.addView(photo);
+              load(photo, index);
+              return photo;
+            }
+
+            void load(ImageView photo, int index) {
+              photo.setOnClickListener(v -> pager.setCurrentItem((index + 1) % getCount(), true));
+              Glide.with(a)
+                  .asBitmap()
+                  .load(urls.optString(index))
+                  .diskCacheStrategy(DiskCacheStrategy.DATA)
+                  .centerCrop()
+                  .listener(
+                      new com.bumptech.glide.request.RequestListener<Bitmap>() {
+                        public boolean onLoadFailed(
+                            com.bumptech.glide.load.engine.GlideException e,
+                            Object model,
+                            com.bumptech.glide.request.target.Target<Bitmap> t,
+                            boolean first) {
+                          photo.setScaleType(ImageView.ScaleType.CENTER);
+                          photo.setImageResource(android.R.drawable.ic_popup_sync);
+                          photo.setContentDescription(a.getString(R.string.retry));
+                          photo.setOnClickListener(v -> load(photo, index));
+                          return true;
+                        }
+
+                        public boolean onResourceReady(
+                            Bitmap b,
+                            Object model,
+                            com.bumptech.glide.request.target.Target<Bitmap> t,
+                            com.bumptech.glide.load.DataSource src,
+                            boolean first) {
+                          photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                          photo.setContentDescription(name + " " + (index + 1));
+                          return false;
+                        }
+                      })
+                  .into(photo);
+            }
+
+            public void destroyItem(ViewGroup parent, int i, Object item) {
+              if (!a.isDestroyed()) Glide.with(a).clear((ImageView) item);
+              parent.removeView((View) item);
+            }
+          });
+      if (urls.length() > 1) {
+        TextView count = a.text("1 / " + urls.length(), 13, Color.WHITE);
+        count.setBackground(a.bg(0x990f1d23, 16));
+        count.setPadding(a.dp(12), 0, a.dp(12), 0);
+        FrameLayout.LayoutParams pos =
+            new FrameLayout.LayoutParams(-2, a.dp(30), Gravity.BOTTOM | Gravity.END);
+        pos.setMargins(0, 0, a.dp(14), a.dp(14));
+        addView(count, pos);
+        pager.addOnPageChangeListener(
+            new ViewPager.SimpleOnPageChangeListener() {
+              public void onPageSelected(int i) {
+                count.setText((i + 1) + " / " + urls.length());
+              }
+            });
+      }
     }
+  }
+
+  void showPlace(String name, String detail, JSONArray urls, Point point) {
+    Dialog sheet = new Dialog(a);
+    sheet.requestWindowFeature(Window.FEATURE_NO_TITLE);
+    Window window = sheet.getWindow();
+    window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+    window.setGravity(Gravity.BOTTOM);
+    window.setDimAmount(.18f);
+    sheet.setCanceledOnTouchOutside(true);
+    ScrollView scroll = new ScrollView(a);
+    scroll.setBackground(a.bg(Color.WHITE, 26));
+    scroll.setClipToOutline(true);
+    LinearLayout body = new LinearLayout(a);
+    body.setOrientation(LinearLayout.VERTICAL);
+    scroll.addView(body);
+    int pad = a.dp(20);
+    if (urls != null) {
+      Gallery gallery = new Gallery(urls, name);
+      body.addView(
+          gallery, -1, Math.min(a.dp(265), a.getResources().getDisplayMetrics().heightPixels / 3));
+      sheet.setOnDismissListener(d -> gallery.pager.setAdapter(null));
+    }
+    LinearLayout heading = a.row();
+    heading.setPadding(pad, a.dp(10), a.dp(8), 0);
+    TextView title = a.text(name, 23, a.ink);
+    title.setGravity(Gravity.START);
+    heading.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+    TextView close = a.button("×", v -> sheet.dismiss());
+    close.setTextSize(24);
+    close.setContentDescription(a.getString(android.R.string.cancel));
+    heading.addView(close, a.dp(48), a.dp(48));
+    body.addView(heading);
+    TextView info = a.text(detail, 15, 0xff526564);
+    info.setTypeface(Typeface.DEFAULT);
+    info.setGravity(Gravity.START);
+    info.setPadding(pad, 0, pad, pad);
+    body.addView(info);
+    TextView route =
+        a.button(
+            a.getString(a.pins.isEmpty() ? R.string.start_place : R.string.add_place),
+            v -> {
+              sheet.dismiss();
+              a.place(point);
+            });
+    route.setBackground(
+        new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x33ffffff), a.bg(a.accent, 28), null));
+    route.setTextColor(Color.WHITE);
+    route.setTextSize(17);
+    LinearLayout.LayoutParams button = new LinearLayout.LayoutParams(-1, a.dp(54));
+    button.setMargins(pad, 0, pad, pad);
+    body.addView(route, button);
+    sheet.setContentView(scroll);
+    sheet.show();
+    window.setLayout(
+        Math.min(a.dp(540), a.getResources().getDisplayMetrics().widthPixels - a.dp(24)), -2);
+    WindowManager.LayoutParams params = window.getAttributes();
+    params.y = a.dp(14);
+    window.setAttributes(params);
   }
 
   Bitmap icon(int kind, String number, Bitmap photo) {
@@ -379,26 +461,11 @@ final class Places {
             + f.getStringProperty("credit")
             + (k == 3 ? "\n\n" + a.getString(R.string.unverified) : "")
             + (note.isEmpty() ? "" : "\n\n" + note);
-    AlertDialog.Builder dialog = new AlertDialog.Builder(a);
-    if (f.hasProperty("gallery")) {
-      JSONArray urls = galleries.get(f.getStringProperty("gallery"));
-      if (urls != null) {
-        Gallery gallery = new Gallery(urls, title.isEmpty() ? names[k] : title);
-        dialog
-            .setView(gallery)
-            .setOnDismissListener(
-                d -> {
-                  if (!a.isDestroyed()) Glide.with(a).clear(gallery.picture);
-                });
-      }
-    }
-    dialog
-        .setTitle(title.isEmpty() ? names[k] : title)
-        .setMessage(detail)
-        .setPositiveButton(
-            a.pins.isEmpty() ? R.string.start_place : R.string.add_place, (d, i) -> a.place(point))
-        .setNegativeButton(android.R.string.cancel, null)
-        .show();
+    showPlace(
+        title.isEmpty() ? names[k] : title,
+        detail,
+        f.hasProperty("gallery") ? galleries.get(f.getStringProperty("gallery")) : null,
+        point);
     return true;
   }
 
