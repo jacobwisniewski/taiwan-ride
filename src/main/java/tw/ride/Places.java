@@ -29,8 +29,10 @@ final class Places {
   final File extra;
   int mask;
   boolean photos;
-  final GeoJsonSource source;
-  int revision;
+  GeoJsonSource source;
+  SymbolLayer pins;
+  volatile String data = "";
+  int clusterBand, revision;
   static final int[] colors = {
     0xff006953, 0xff665197, 0xff438042, 0xff087e81, 0xff315c80, 0xff17659d, 0xff526573, 0xff86643c
   };
@@ -52,23 +54,39 @@ final class Places {
     mask = prefs.getInt("places", 31);
     photos = prefs.getBoolean("pictures", true);
     extra = new File(a.getNoBackupFilesDir(), "community.jsonl");
-    source =
-        new GeoJsonSource(
-            "places",
-            new GeoJsonOptions().withCluster(true).withClusterRadius(90).withClusterMaxZoom(16));
-    a.style.addSource(source);
     for (int i = 0; i < names.length; i++) a.style.addImage("kind" + i, icon(i, null, null));
     for (int i = 2; i <= 100; i++)
       a.style.addImage("group" + i, icon(0, i == 100 ? "99+" : "" + i, null));
-    pins.setMinZoom(6f);
-    pins.setProperties(iconAllowOverlap(true), iconIgnorePlacement(true));
-    updateIcons();
+    installClusters();
     a.map.addOnCameraIdleListener(this::previews);
-    a.style.addLayerBelow(pins, "hazards");
     refresh();
   }
 
-  final SymbolLayer pins = new SymbolLayer("places-layer", "places");
+  void installClusters() {
+    if (pins != null) {
+      a.style.removeLayer(pins);
+      a.style.removeSource(source);
+    }
+    GeoJsonOptions options = new GeoJsonOptions().withCluster(true).withClusterMaxZoom(14);
+    if (clusterBand == 0) options.withClusterRadius(40).withClusterMinPoints(5);
+    else options.withClusterRadius(70).withClusterMinPoints(4);
+    source = new GeoJsonSource("places", options);
+    a.style.addSource(source);
+    pins = new SymbolLayer("places-layer", "places");
+    pins.setMinZoom(6f);
+    pins.setProperties(iconAllowOverlap(true), iconIgnorePlacement(true));
+    updateIcons();
+    a.style.addLayerBelow(pins, "hazards");
+    if (!data.isEmpty()) source.setGeoJson(data);
+  }
+
+  boolean updateClusterBand() {
+    int band = a.map.getCameraPosition().zoom < 7f ? 0 : 1;
+    if (band == clusterBand) return false;
+    clusterBand = band;
+    installClusters();
+    return true;
+  }
   final Map<String, JSONArray> galleries = new HashMap<>();
   final Map<String, CustomTarget<Bitmap>> requests = new HashMap<>();
   final Map<String, Integer> slots = new HashMap<>();
@@ -99,6 +117,10 @@ final class Places {
 
   void previews() {
     if (a.isDestroyed() || a.isFinishing() || a.places != this) return;
+    if (updateClusterBand()) {
+      a.view.postDelayed(this::previews, 250);
+      return;
+    }
     Set<String> visible = new LinkedHashSet<>();
     if (photos && (mask & 1) != 0 && a.map.getCameraPosition().zoom >= 11) {
       for (Feature f :
@@ -531,7 +553,8 @@ final class Places {
                 () -> {
                   if (token != revision || a.isDestroyed()) return;
                   images.forEach((key, b) -> a.style.addImage(key, b));
-                  source.setGeoJson(json);
+                  data = json;
+                  source.setGeoJson(data);
                   a.view.postDelayed(this::previews, 600);
                 });
           } catch (Exception e) {
