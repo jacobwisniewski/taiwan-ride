@@ -49,3 +49,13 @@ Elevation samples come from [Mapzen Terrain Tiles on AWS](https://registry.opend
 Plan a ride, select the desired profile and choose **⋮ → Export GPX**. Save the file, then select **Open GPX → Connect**. In Garmin Connect, choose a cycling course type, save the course and use **Send to Device**. If Connect is unavailable, [import the saved file on Garmin Connect Web](https://support.garmin.com/en-US/?faq=wKuZXCaZRP4mWPX5aRz5h5).
 
 The GPX 1.1 file contains one track in travel order. Offline tracks include terrain elevations. Online directions export geometry only. The file has no fabricated timestamps or turn instructions.
+
+## Places
+
+Tap **Places** to combine categories, choose **Only** for one category, or hide all pins. Select OK to apply. Water, toilets and showers, and shelters start hidden. Tap a numbered group to zoom in. Counts above 99 appear as 99+. A single pin shows the source and lets you start a route or append a stop. Offline stops must be within 180 m of a routable vertex. Confirm the actual entrance before riding.
+
+The offline file contains 20,925 records from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) and 1,737 records from the Taiwan Tourism Administration [campground directory](https://data.gov.tw/dataset/132066) under [OGDL 1.0](https://data.gov.tw/license). The OSM portion is available under ODbL in the repository. Sources may overlap and counts refer to records. Check access, current opening and permission with the operator. A shelter is not a campsite.
+
+Use **Places → Import** for an optional local file. Select **Remove imported places** and OK to remove the app copy. The public build does not contain community reports or photos. Use data you have the right to use. Local imports are stored outside Android backup. Each UTF-8 JSON line contains an array of longitude, latitude, category number, title, source, optional note and optional base64 image. Categories 0–7 are sights, lodging, campsites, wild camping reports, bike services, water, toilets/showers and shelters. The app displays up to 128 sight thumbnails (maximum 512 × 512 pixels). Files are limited to 16 MB, 40,000 rows and 100,000 characters per line.
+
+Run `python3 scripts/places.py DIRECTORY` with the normalized GeoJSON extracts described in the script to regenerate the open asset. The optional private mode uses Pillow and writes only to the input directory. Do not commit personal imports.

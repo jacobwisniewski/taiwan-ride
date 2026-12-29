@@ -23,6 +23,7 @@ import org.maplibre.android.style.sources.GeoJsonSource;
 import org.maplibre.geojson.*;
 
 public class Main extends Activity {
+  Places places;
   Bundle restore;
 
   @Override
@@ -163,6 +164,9 @@ public class Main extends Activity {
     menu.setTextSize(25);
     menu.setContentDescription(getString(R.string.layers));
     floating(root, menu, Gravity.TOP | Gravity.END, dp(48), dp(48));
+    TextView discover = button(getString(R.string.places), v -> places.filters());
+    discover.setEnabled(false);
+    floating(root, discover, Gravity.TOP | Gravity.START, -2, dp(48));
     sheet = row();
     sheet.setOrientation(LinearLayout.VERTICAL);
     sheet.setBackground(bg(0xffffffff, 24));
@@ -188,6 +192,8 @@ public class Main extends Activity {
                 new Style.Builder().fromJson(mapStyle()),
                 s -> {
                   style = s;
+                  places = new Places(this);
+                  discover.setEnabled(true);
                   menu.setEnabled(true);
                   map.addOnMapClickListener(
                       p -> {
@@ -387,6 +393,7 @@ public class Main extends Activity {
             return;
           }
       }
+      if (places.tap(p)) return;
     }
     place(p);
   }
@@ -710,6 +717,11 @@ public class Main extends Activity {
   @Override
   protected void onActivityResult(int code, int result, Intent data) {
     super.onActivityResult(code, result, data);
+    if (code == Places.IMPORT
+        && result == RESULT_OK
+        && data != null
+        && data.getData() != null
+        && places != null) places.refresh(data.getData());
     if (code != SAVE_GPX || pendingGpx == null) return;
     pickerOpen = false;
     File file = new File(getCacheDir(), pendingGpx);
