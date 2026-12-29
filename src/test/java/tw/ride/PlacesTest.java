@@ -8,6 +8,16 @@ import org.junit.Test;
 
 public class PlacesTest {
   @Test
+  public void requestSmallerImagesOnlyFromTheResizeService() {
+    String base = "https://d2exd72xrrp1s7.cloudfront.net/www/example/0";
+    String url = base + "?width=1024&height=768&crop=true";
+    assertEquals(base + "?width=160&height=120&crop=true", Places.photoUrl(url, 160));
+    assertEquals(base + "?width=768&height=576&crop=true", Places.photoUrl(url, 768));
+    String fixed = "https://assets.rollingaround.dev/example.webp";
+    assertEquals(fixed, Places.photoUrl(fixed, 160));
+  }
+
+  @Test
   public void offlinePlacesUsePublicSourcesAndValidCoordinates() throws Exception {
     int[] counts = new int[8];
     try (BufferedReader reader =

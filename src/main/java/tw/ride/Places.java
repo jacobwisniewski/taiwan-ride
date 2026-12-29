@@ -32,13 +32,13 @@ final class Places {
   final GeoJsonSource source;
   int revision;
   static final int[] colors = {
-    0xff006953, 0xff665197, 0xff386933, 0xffa55b09, 0xff315c80, 0xff17659d, 0xff526573, 0xff86643c
+    0xff006953, 0xff665197, 0xff438042, 0xff087e81, 0xff315c80, 0xff17659d, 0xff526573, 0xff86643c
   };
   static final String[] paths = {
     "M2 19L10 6L14 13L17 9L22 19Z M17 4h1",
     "M3 5V20M21 20V13Q21 10 18 10H12V16M3 16H21 M6 11a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
     "M3 20L14 3M21 20L10 3M3 20H21M8 20L12 13L16 20",
-    "M3 20L12 5L21 20Z M12 11V14 M12 17h.1",
+    "M2 20L10 6L18 20Z M7 20L10 14L13 20 M17 4L21 11H18L23 16H18 M20 16V20",
     "M14 4A5 5 0 0 0 9 11L3 17L7 21L13 15A5 5 0 0 0 20 9L16 12L12 8L15 4Z",
     "M12 3C9 8 5 12 5 15A7 7 0 0 0 19 15C19 12 15 8 12 3Z",
     "M4 6L6 18L9 11L12 18L14 6M21 7Q16 4 16 12Q16 20 21 17",
@@ -90,6 +90,13 @@ final class Places {
                 marker)));
   }
 
+  static String photoUrl(String url, int width) {
+    if (!url.startsWith("https://d2exd72xrrp1s7.cloudfront.net/")) return url;
+    return url.replace(
+        "?width=1024&height=768&crop=true",
+        "?width=" + width + "&height=" + (width * 3 / 4) + "&crop=true");
+  }
+
   void previews() {
     if (a.isDestroyed() || a.isFinishing() || a.places != this) return;
     Set<String> visible = new LinkedHashSet<>();
@@ -129,7 +136,8 @@ final class Places {
       requests.put(key, target);
       Glide.with(a)
           .asBitmap()
-          .load(galleries.get(key).optString(0))
+          .load(photoUrl(galleries.get(key).optString(0), 160))
+          .priority(com.bumptech.glide.Priority.LOW)
           .diskCacheStrategy(DiskCacheStrategy.DATA)
           .centerCrop()
           .into(target);
@@ -164,9 +172,33 @@ final class Places {
 
             void load(ImageView photo, int index) {
               photo.setOnClickListener(v -> pager.setCurrentItem((index + 1) % getCount(), true));
+              String original = urls.optString(index);
+              String preview = photoUrl(original, 160);
+              String main = photoUrl(original, 768);
+              com.bumptech.glide.RequestBuilder<Bitmap> cached =
+                  Glide.with(a)
+                      .asBitmap()
+                      .load(original)
+                      .diskCacheStrategy(DiskCacheStrategy.DATA)
+                      .onlyRetrieveFromCache(true)
+                      .centerCrop();
+              if (!preview.equals(original))
+                cached.thumbnail(
+                    Glide.with(a)
+                        .asBitmap()
+                        .load(preview)
+                        .diskCacheStrategy(DiskCacheStrategy.DATA)
+                        .onlyRetrieveFromCache(true)
+                        .override(160, 160)
+                        .centerCrop());
               Glide.with(a)
                   .asBitmap()
-                  .load(urls.optString(index))
+                  .load(main)
+                  .priority(
+                      index == pager.getCurrentItem()
+                          ? com.bumptech.glide.Priority.IMMEDIATE
+                          : com.bumptech.glide.Priority.NORMAL)
+                  .thumbnail(cached)
                   .diskCacheStrategy(DiskCacheStrategy.DATA)
                   .centerCrop()
                   .listener(
@@ -176,6 +208,7 @@ final class Places {
                             Object model,
                             com.bumptech.glide.request.target.Target<Bitmap> t,
                             boolean first) {
+                          if (!first) return true;
                           photo.setScaleType(ImageView.ScaleType.CENTER);
                           photo.setImageResource(android.R.drawable.ic_popup_sync);
                           photo.setContentDescription(a.getString(R.string.retry));
@@ -281,7 +314,7 @@ final class Places {
   }
 
   Bitmap icon(int kind, String number, Bitmap photo) {
-    int size = a.dp(photo == null ? 32 : 46);
+    int size = a.dp(photo != null ? 39 : number == null ? 26 : 28);
     Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
     Canvas c = new Canvas(b);
     c.scale(size / 32f, size / 32f);
@@ -295,19 +328,19 @@ final class Places {
       c.drawBitmap(photo, null, new Rect(2, 2, 30, 30), p);
       return b;
     }
-    p.setColor(number == null ? colors[kind] : 0xff243e40);
+    p.setColor(number == null ? (colors[kind] & 0xffffff) | 0x20000000 : 0xff486568);
     c.drawCircle(16, 16, 14, p);
-    p.setColor(Color.WHITE);
+    p.setColor(number == null ? colors[kind] : Color.WHITE);
     if (number != null) {
       p.setTextAlign(Paint.Align.CENTER);
       p.setTextSize(12);
-      p.setFakeBoldText(true);
+      p.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
       c.drawText(number, 16, 20, p);
     } else {
       p.setStyle(Paint.Style.STROKE);
       p.setStrokeJoin(Paint.Join.ROUND);
       p.setStrokeCap(Paint.Cap.ROUND);
-      p.setStrokeWidth(2);
+      p.setStrokeWidth(1.75f);
       c.translate(6, 6);
       c.scale(.83f, .83f);
       c.drawPath(androidx.core.graphics.PathParser.createPathFromPathData(paths[kind]), p);
