@@ -217,6 +217,9 @@ elif '--private' not in sys.argv:
     for x,y,p in records('gov-campgrounds/campgrounds'):
         if p['status']=='營業中' and 118 <= x <= 122.1 and 21.8 <= y <= 26.5:
             rows.append([x,y,2,p['name'],'Taiwan Tourism Administration',p.get('address') or '',''])
+    for x,y,p in records('osm/osm-taiwan-hot-springs'):
+        if p.get('category') == 'hot_spring':
+            rows.append([x,y,9,p.get('name') or '','© OpenStreetMap contributors','',''])
     waypoint_file=pathlib.Path('data/waypoints.jsonl')
     waypoints=[json.loads(line) for line in open(waypoint_file) if line.strip()] if waypoint_file.exists() else []
     rows=dedupe(rows,waypoints)

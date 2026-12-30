@@ -1,0 +1,82 @@
+[
+  {
+    "id": "sights",
+    "name": "Sights",
+    "name_zh": "景點",
+    "color": "#006953",
+    "default": true,
+    "icon": "M2 19L10 6L14 13L17 9L22 19Z M17 4h1"
+  },
+  {
+    "id": "lodging",
+    "name": "Lodging",
+    "name_zh": "住宿",
+    "color": "#665197",
+    "default": true,
+    "icon": "M3 5V20M21 20V13Q21 10 18 10H12V16M3 16H21 M6 11a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
+  },
+  {
+    "id": "campsites",
+    "name": "Established campsites",
+    "name_zh": "露營場",
+    "color": "#438042",
+    "default": true,
+    "icon": "M3 20L14 3M21 20L10 3M3 20H21M8 20L12 13L16 20"
+  },
+  {
+    "id": "wild_camping",
+    "name": "Wild camping",
+    "name_zh": "野營",
+    "color": "#b45a1c",
+    "default": true,
+    "icon": "M2 20L10 6L18 20Z M7 20L10 14L13 20 M17 4L21 11H18L23 16H18 M20 16V20"
+  },
+  {
+    "id": "bike_services",
+    "name": "Bike services",
+    "name_zh": "單車服務",
+    "color": "#315c80",
+    "default": true,
+    "icon": "M14 4A5 5 0 0 0 9 11L3 17L7 21L13 15A5 5 0 0 0 20 9L16 12L12 8L15 4Z"
+  },
+  {
+    "id": "water",
+    "name": "Water",
+    "name_zh": "飲水",
+    "color": "#17659d",
+    "default": false,
+    "icon": "M12 3C9 8 5 12 5 15A7 7 0 0 0 19 15C19 12 15 8 12 3Z"
+  },
+  {
+    "id": "toilets",
+    "name": "Toilets",
+    "name_zh": "廁所",
+    "color": "#526573",
+    "default": false,
+    "icon": "M4 6L6 18L9 11L12 18L14 6M21 7Q16 4 16 12Q16 20 21 17"
+  },
+  {
+    "id": "showers",
+    "name": "Showers",
+    "name_zh": "淋浴",
+    "color": "#1e8a8a",
+    "default": false,
+    "icon": "M4 7H11A7 7 0 0 1 18 14 M14.5 17V19.5 M11 17V21 M7.5 17V19.5"
+  },
+  {
+    "id": "shelters",
+    "name": "Shelters",
+    "name_zh": "避雨處",
+    "color": "#86643c",
+    "default": false,
+    "icon": "M3 11L12 4L21 11M6 10V20M18 10V20M4 20H20"
+  },
+  {
+    "id": "hot_springs",
+    "name": "Hot springs",
+    "name_zh": "溫泉",
+    "color": "#b03e5a",
+    "default": false,
+    "icon": "M5 17H19 M6 17Q7 20 10 20H14Q17 20 18 17 M8 13C6 11 10 9 8 6 M12 13C10 11 14 9 12 6 M16 13C14 11 18 9 16 6"
+  }
+]

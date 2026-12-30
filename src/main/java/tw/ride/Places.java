@@ -24,40 +24,66 @@ import org.maplibre.geojson.Feature;
 import org.maplibre.geojson.Point;
 
 final class Places {
+  static final class Category {
+    final String id, name, icon;
+    final int color;
+    final boolean byDefault;
+
+    Category(String id, String name, int color, String icon, boolean byDefault) {
+      this.id = id;
+      this.name = name;
+      this.color = color;
+      this.icon = icon;
+      this.byDefault = byDefault;
+    }
+  }
+
   final Main a;
-  final String[] names;
   final SharedPreferences prefs;
+  final List<Category> categories = new ArrayList<>();
+  final Map<String, Integer> categoryIds = new HashMap<>();
   int mask;
   boolean photos;
   GeoJsonSource source;
   SymbolLayer pins;
   volatile String data = "";
   int clusterBand, revision;
-  static final int[] colors = {
-    0xff006953, 0xff665197, 0xff438042, 0xffb45a1c, 0xff315c80, 0xff17659d, 0xff526573, 0xff1e8a8a,
-    0xff86643c
-  };
-  static final String[] paths = {
-    "M2 19L10 6L14 13L17 9L22 19Z M17 4h1",
-    "M3 5V20M21 20V13Q21 10 18 10H12V16M3 16H21 M6 11a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
-    "M3 20L14 3M21 20L10 3M3 20H21M8 20L12 13L16 20",
-    "M2 20L10 6L18 20Z M7 20L10 14L13 20 M17 4L21 11H18L23 16H18 M20 16V20",
-    "M14 4A5 5 0 0 0 9 11L3 17L7 21L13 15A5 5 0 0 0 20 9L16 12L12 8L15 4Z",
-    "M12 3C9 8 5 12 5 15A7 7 0 0 0 19 15C19 12 15 8 12 3Z",
-    "M4 6L6 18L9 11L12 18L14 6M21 7Q16 4 16 12Q16 20 21 17",
-    "M4 7H11A7 7 0 0 1 18 14 M14.5 17V19.5 M11 17V21 M7.5 17V19.5",
-    "M3 11L12 4L21 11M6 10V20M18 10V20M4 20H20"
-  };
 
   Places(Main main) {
     a = main;
-    names = a.array(R.array.place_types);
     prefs = a.getPreferences(0);
-    mask = prefs.getInt("places", 31);
+    try {
+      JSONArray defs = new JSONArray(a.data.read("place-categories.json"));
+      boolean zh =
+          a.getResources().getConfiguration().getLocales().get(0).getLanguage().startsWith("zh");
+      for (int i = 0; i < defs.length(); i++) {
+        JSONObject def = defs.getJSONObject(i);
+        String id = def.getString("id");
+        String name = zh ? def.optString("name_zh", "") : def.getString("name");
+        if (name.isEmpty()) name = def.getString("name");
+        Category category =
+            new Category(
+                id,
+                name,
+                Color.parseColor(def.getString("color")),
+                def.getString("icon"),
+                def.optBoolean("default", false));
+        categoryIds.put(id, categories.size());
+        categories.add(category);
+      }
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
+    }
+    int defaultMask = 0;
+    for (int i = 0; i < categories.size(); i++)
+      if (categories.get(i).byDefault) defaultMask |= 1 << i;
+    mask = prefs.getInt("places", defaultMask);
     photos = prefs.getBoolean("pictures", true);
-    for (int i = 0; i < names.length; i++) a.style.addImage("kind" + i, icon(i, null, null));
+    for (int i = 0; i < categories.size(); i++)
+      a.style.addImage("kind" + i, icon(categories.get(i), null, null));
     for (int i = 2; i <= 100; i++)
-      a.style.addImage("group" + i, icon(0, i == 100 ? "99+" : "" + i, null));
+      a.style.addImage(
+          "group" + i, icon(categories.get(categoryIds.get("sights")), i == 100 ? "99+" : "" + i, null));
     installClusters();
     a.map.addOnCameraIdleListener(this::previews);
     refresh();
@@ -127,7 +153,8 @@ final class Places {
       for (Feature f :
           a.map.queryRenderedFeatures(
               new RectF(0, 0, a.view.getWidth(), a.view.getHeight()), "places-layer")) {
-        if (f.hasProperty("gallery") && "kind0".equals(f.getStringProperty("marker")))
+        if (f.hasProperty("gallery")
+            && ("kind" + categoryIds.get("sights")).equals(f.getStringProperty("marker")))
           visible.add(f.getStringProperty("gallery"));
         if (visible.size() == 16) break;
       }
@@ -151,7 +178,8 @@ final class Places {
                   || !photos) return;
               int slot = 0;
               while (slots.containsValue(slot)) slot++;
-              a.style.addImage("preview" + slot, icon(0, null, image));
+              a.style.addImage(
+                  "preview" + slot, icon(categories.get(categoryIds.get("sights")), null, image));
               slots.put(key, slot);
               updateIcons();
             }
@@ -511,7 +539,7 @@ final class Places {
     }
   }
 
-  Bitmap icon(int kind, String number, Bitmap photo) {
+  Bitmap icon(Category category, String number, Bitmap photo) {
     int size = a.dp(photo != null ? 39 : number == null ? 26 : 28);
     Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
     Canvas c = new Canvas(b);
@@ -526,9 +554,9 @@ final class Places {
       c.drawBitmap(photo, null, new Rect(2, 2, 30, 30), p);
       return b;
     }
-    p.setColor(number == null ? (colors[kind] & 0xffffff) | 0x20000000 : 0xff486568);
+    p.setColor(number == null ? (category.color & 0xffffff) | 0x20000000 : 0xff486568);
     c.drawCircle(16, 16, 14, p);
-    p.setColor(number == null ? colors[kind] : Color.WHITE);
+    p.setColor(number == null ? category.color : Color.WHITE);
     if (number != null) {
       p.setTextAlign(Paint.Align.CENTER);
       p.setTextSize(12);
@@ -541,7 +569,7 @@ final class Places {
       p.setStrokeWidth(1.75f);
       c.translate(6, 6);
       c.scale(.83f, .83f);
-      c.drawPath(androidx.core.graphics.PathParser.createPathFromPathData(paths[kind]), p);
+      c.drawPath(androidx.core.graphics.PathParser.createPathFromPathData(category.icon), p);
     }
     return b;
   }
@@ -593,7 +621,7 @@ final class Places {
         JSONArray r = new JSONArray(line);
         int k = r.getInt(2);
         double x = r.getDouble(0), y = r.getDouble(1);
-        if (k < 0 || k >= names.length || !(x >= 117 && x <= 123 && y >= 20 && y <= 27))
+        if (k < 0 || k >= categories.size() || !(x >= 117 && x <= 123 && y >= 20 && y <= 27))
           throw new IOException();
         if (!(r.get(3) instanceof String) || !(r.get(4) instanceof String)) throw new IOException();
         boolean visible = (enabled & (1 << k)) != 0;
@@ -603,7 +631,8 @@ final class Places {
         item.addStringProperty("name", r.getString(3));
         item.addStringProperty("credit", r.getString(4));
         item.addStringProperty("note", r.optString(5));
-        if (k == 0 || r.getString(4).equals("Rolling Around")) {
+        Category category = categories.get(k);
+        if ("sights".equals(category.id) || r.getString(4).equals("Rolling Around")) {
           String key =
               r.getString(4)
                   + "|"
@@ -616,7 +645,7 @@ final class Places {
           if (galleries.containsKey(key)) item.addStringProperty("gallery", key);
         }
         String marker = "kind" + k;
-        if (k == 0 && !r.optString(6).isEmpty()) {
+        if ("sights".equals(category.id) && !r.optString(6).isEmpty()) {
           byte[] bytes = android.util.Base64.decode(r.getString(6), 0);
           BitmapFactory.Options opts = new BitmapFactory.Options();
           opts.inJustDecodeBounds = true;
@@ -629,7 +658,7 @@ final class Places {
             Bitmap b = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
             if (b != null) {
               marker = "photo" + images.size();
-              images.put(marker, icon(k, null, b));
+              images.put(marker, icon(category, null, b));
             }
           }
         }
@@ -663,13 +692,13 @@ final class Places {
             ? "   ↑ " + data.optInt("likes") + "  ↓ " + data.optInt("dislikes")
             : "";
     String detail =
-        names[k]
+        categories.get(k).name
             + " · "
             + credit
             + votes
             + (note.isEmpty() ? "" : "\n\n" + note);
     showPlace(
-        title.isEmpty() ? names[k] : title,
+        title.isEmpty() ? categories.get(k).name : title,
         detail,
         f.hasProperty("gallery") ? galleries.get(f.getStringProperty("gallery")) : null,
         point,
@@ -697,7 +726,8 @@ final class Places {
       ImageView icon = new ImageView(a);
       icon.setImageDrawable(
           new android.graphics.drawable.BitmapDrawable(
-              a.getResources(), icon(kind, null, null)));
+              a.getResources(),
+              icon(categories.get(kind), null, null)));
       row.addView(icon, a.dp(28), a.dp(26));
     } else row.addView(new View(a), a.dp(28), a.dp(1));
     TextView name = a.text(label, 15, a.ink);
@@ -727,7 +757,7 @@ final class Places {
     int pad = a.dp(20);
     panel.setPadding(pad, a.dp(8), pad, a.dp(12));
 
-    Switch[] checks = new Switch[names.length];
+    Switch[] checks = new Switch[categories.size()];
     LinearLayout heading = a.row();
     TextView title = a.text(a.getString(R.string.places), 21, a.ink);
     title.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
@@ -756,7 +786,7 @@ final class Places {
       Switch sw = new Switch(a);
       sw.setChecked((mask & (1 << i)) != 0);
       checks[i] = sw;
-      list.addView(filterRow(i, names[i], sw), -1, a.dp(46));
+      list.addView(filterRow(i, categories.get(i).name, sw), -1, a.dp(46));
     }
     Switch pic = new Switch(a);
     pic.setChecked(photos);

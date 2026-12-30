@@ -1,7 +1,9 @@
 """Build versioned offline data assets, a manifest and an additive patch."""
 import argparse, collections, hashlib, json, pathlib, shutil, sys, urllib.request, urllib.error
 
+TAG = "data-v2"
 FILES = {
+    "categories": ("place-categories.json", "categories", ".json"),
     "routing": ("taiwan.pack", "routing", ".pack"),
     "heights": ("heights.bin", "heights", ".bin"),
     "grades": ("grades.bin", "grades", ".bin"),
@@ -11,7 +13,7 @@ FILES = {
     "notes": ("place-notes.json", "notes", ".json"),
     "photos": ("place-photos.json", "photos", ".json"),
 }
-BASE_URL = "https://github.com/{repo}/releases/download/data/"
+BASE_URL = "https://github.com/{repo}/releases/download/" + TAG + "/"
 
 
 def digest(path):

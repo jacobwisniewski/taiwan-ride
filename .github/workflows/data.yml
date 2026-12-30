@@ -27,16 +27,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view data >/dev/null 2>&1; then
-            gh release create data --prerelease --title "Offline data" \
+          if ! gh release view data-v2 >/dev/null 2>&1; then
+            gh release create data-v2 --prerelease --title "Offline data" \
               --notes "Versioned offline map data. Managed automatically by Taiwan Ride." \
               --target "$GITHUB_SHA"
           fi
-          existing=$(gh release view data --json assets --jq '.assets[].name')
+          existing=$(gh release view data-v2 --json assets --jq '.assets[].name')
           for f in dist/assets/*; do
             name=$(basename "$f")
             if ! printf '%s\n' "$existing" | grep -Fxq "$name"; then
-              gh release upload data "$f"
+              gh release upload data-v2 "$f"
             fi
           done
-          gh release upload data dist/manifest.json --clobber
+          gh release upload data-v2 dist/manifest.json --clobber

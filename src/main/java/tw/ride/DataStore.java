@@ -22,9 +22,17 @@ final class DataStore {
   }
 
   static final String REPO = "jacobwisniewski/taiwan-ride";
-  static final String BASE = "https://github.com/" + REPO + "/releases/download/data/";
+  static final String BASE = "https://github.com/" + REPO + "/releases/download/data-v2/";
   static final String[] KEYS = {
-    "routing", "heights", "grades", "overview", "places", "waypoints", "notes", "photos"
+    "routing",
+    "heights",
+    "grades",
+    "overview",
+    "places",
+    "waypoints",
+    "notes",
+    "photos",
+    "categories"
   };
   static final String[] NAMES = {
     "routing.pack",
@@ -34,7 +42,8 @@ final class DataStore {
     "places.jsonl",
     "waypoints.jsonl",
     "place-notes.json",
-    "place-photos.json"
+    "place-photos.json",
+    "place-categories.json"
   };
   static final String[] PATCHED = {"places", "waypoints", "notes", "photos"};
 
@@ -207,7 +216,7 @@ final class DataStore {
   }
 
   boolean unchanged(JSONObject manifest) throws Exception {
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < KEYS.length; i++) {
       String key = KEYS[i];
       JSONObject local = files.optJSONObject(key);
       JSONObject remote = info(manifest, key);

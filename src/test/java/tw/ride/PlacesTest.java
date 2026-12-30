@@ -19,7 +19,16 @@ public class PlacesTest {
 
   @Test
   public void offlinePlacesUsePublicSourcesAndValidCoordinates() throws Exception {
-    int[] counts = new int[9];
+    JSONArray defs =
+        new JSONArray(
+            new String(
+                java.nio.file.Files.readAllBytes(
+                    java.nio.file.Paths.get("data/place-categories.json")),
+                "UTF-8"));
+    assertEquals(10, defs.length());
+    assertEquals("sights", defs.getJSONObject(0).getString("id"));
+    assertEquals("hot_springs", defs.getJSONObject(9).getString("id"));
+    int[] counts = new int[defs.length()];
     int total = 0, merged = 0;
     try (BufferedReader reader =
         new BufferedReader(
@@ -29,7 +38,9 @@ public class PlacesTest {
         JSONArray row = new JSONArray(line);
         assertTrue(row.getDouble(0) >= 118 && row.getDouble(0) <= 122.1);
         assertTrue(row.getDouble(1) >= 21.8 && row.getDouble(1) <= 26.5);
-        counts[row.getInt(2)]++;
+        int kind = row.getInt(2);
+        assertTrue(kind >= 0 && kind < defs.length());
+        counts[kind]++;
         total++;
         String source = row.getString(4);
         assertTrue(
@@ -43,9 +54,10 @@ public class PlacesTest {
     for (int i = 0; i < counts.length; i++)
       if (i == 3) assertEquals(0, counts[i]);
       else assertTrue(counts[i] > 0);
-    assertEquals(22444, total);
+    assertEquals(22561, total);
     assertEquals(2291, counts[2]);
     assertEquals(155, merged);
+    assertEquals(117, counts[9]);
   }
 
   @Test
