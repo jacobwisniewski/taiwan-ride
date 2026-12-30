@@ -58,7 +58,7 @@ The GPX 1.1 file contains one track in travel order with terrain elevations. It 
 
 ## Places
 
-Tap **Places** to combine categories or hide all pins. Select OK to apply. Established campsites (green) and community-reported wild camping (amber) are separate categories. Water, toilets and showers, and shelters start hidden. Tap a numbered group to zoom in. Counts above 99 appear as 99+. A single pin shows the source and lets you start a route or append a stop. Offline stops must be within 180 m of a routable vertex. Confirm the actual entrance before riding.
+Tap **Places** to combine categories or hide all pins. Select OK to apply. Established campsites (green) and community-reported wild camping (amber) are separate categories. Water, toilets, showers and shelters start hidden. Tap a numbered group to zoom in. Counts above 99 appear as 99+. A single pin shows the source and lets you start a route or append a stop. Offline stops must be within 180 m of a routable vertex. Confirm the actual entrance before riding.
 
 The places data pack contains 22,444 unique records derived from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) and the Taiwan Tourism Administration [campground directory](https://data.gov.tw/dataset/132066) under [OGDL 1.0](https://data.gov.tw/license). Overlapping campgrounds and nearby duplicates are merged; 155 merged records credit both sources. The OSM portion is available under ODbL in the repository. Check access, current opening and permission with the operator. A shelter is not a campsite.
 

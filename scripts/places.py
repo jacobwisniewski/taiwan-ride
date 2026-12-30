@@ -210,7 +210,7 @@ if '--index' in sys.argv:
         json.dump(galleries,out,ensure_ascii=False,indent=1)
 elif '--private' not in sys.argv:
     rows=[]
-    types={'viewpoint':0,'lodging':1,'camp_site':2,'bike_shop':4,'bike_repair':4,'water':5,'toilets':6,'shower':6,'shelter':7,'hut':7}
+    types={'viewpoint':0,'lodging':1,'camp_site':2,'bike_shop':4,'bike_repair':4,'water':5,'toilets':6,'shower':7,'shelter':8,'hut':8}
     for x,y,p in records('osm/osm-taiwan-recreation'):
         if p['category'] in types:
             rows.append([x,y,types[p['category']],p['tags'].get('name:en') or p['name'] or '','© OpenStreetMap contributors','',''])
@@ -235,6 +235,6 @@ else:
                     photo=base64.b64encode(buf.getvalue()).decode()
             emit(out,x,y,0,p['name'],'Komoot',photo=photo)
         for x,y,p in records('rollingaround/waypoints-taiwan'):
-            for k,names in enumerate([['Point of interest'],['Hotel','Hostel','Home stay'],['Campsite','Free campsite'],['Wild camping'],['Bike shop','Bike mechanic','Repair station','Bike box'],['Water (free and drinkable)'],['Shower','Restrooms with flush toilets'],['Shelter','Hut','Shelter (partially enclosed)']]):
+            for k,names in enumerate([['Point of interest'],['Hotel','Hostel','Home stay'],['Campsite','Free campsite'],['Wild camping'],['Bike shop','Bike mechanic','Repair station','Bike box'],['Water (free and drinkable)'],['Restrooms with flush toilets'],['Shower'],['Shelter','Hut','Shelter (partially enclosed)']]):
                 if p['type'] in names:
                     emit(out,x,y,k,p['displayName'],'Rolling Around',p['description'])

@@ -34,7 +34,8 @@ final class Places {
   volatile String data = "";
   int clusterBand, revision;
   static final int[] colors = {
-    0xff006953, 0xff665197, 0xff438042, 0xffb45a1c, 0xff315c80, 0xff17659d, 0xff526573, 0xff86643c
+    0xff006953, 0xff665197, 0xff438042, 0xffb45a1c, 0xff315c80, 0xff17659d, 0xff526573, 0xff1e8a8a,
+    0xff86643c
   };
   static final String[] paths = {
     "M2 19L10 6L14 13L17 9L22 19Z M17 4h1",
@@ -44,6 +45,7 @@ final class Places {
     "M14 4A5 5 0 0 0 9 11L3 17L7 21L13 15A5 5 0 0 0 20 9L16 12L12 8L15 4Z",
     "M12 3C9 8 5 12 5 15A7 7 0 0 0 19 15C19 12 15 8 12 3Z",
     "M4 6L6 18L9 11L12 18L14 6M21 7Q16 4 16 12Q16 20 21 17",
+    "M4 7H11A7 7 0 0 1 18 14 M14.5 17V19.5 M11 17V21 M7.5 17V19.5",
     "M3 11L12 4L21 11M6 10V20M18 10V20M4 20H20"
   };
 

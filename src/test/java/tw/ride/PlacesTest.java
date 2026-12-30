@@ -19,7 +19,7 @@ public class PlacesTest {
 
   @Test
   public void offlinePlacesUsePublicSourcesAndValidCoordinates() throws Exception {
-    int[] counts = new int[8];
+    int[] counts = new int[9];
     int total = 0, merged = 0;
     try (BufferedReader reader =
         new BufferedReader(
@@ -72,7 +72,7 @@ public class PlacesTest {
         assertEquals(7, row.length());
         assertTrue(row.getDouble(0) >= 117 && row.getDouble(0) <= 123);
         assertTrue(row.getDouble(1) >= 20 && row.getDouble(1) <= 27);
-        assertTrue(row.getInt(2) >= 0 && row.getInt(2) < 8);
+        assertTrue(row.getInt(2) >= 0 && row.getInt(2) < 9);
         if (row.getInt(2) == 3) wild++;
         assertEquals("", row.getString(5));
         assertEquals("", row.getString(6));
