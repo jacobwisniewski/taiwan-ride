@@ -250,11 +250,15 @@ public class Main extends Activity {
           maybeBegin();
         }
 
-        public void onUpdated(boolean routingChanged) {
+        public void onUpdated(boolean routingChanged, boolean schemaChanged) {
           loading.setVisibility(View.GONE);
+          Toast.makeText(Main.this, R.string.data_updated, Toast.LENGTH_SHORT).show();
+          if (schemaChanged) {
+            recreate();
+            return;
+          }
           if (routingChanged) load();
           else if (places != null) places.refresh();
-          Toast.makeText(Main.this, R.string.data_updated, Toast.LENGTH_SHORT).show();
         }
 
         public void onUpToDate() {

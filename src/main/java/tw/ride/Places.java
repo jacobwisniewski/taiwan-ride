@@ -635,10 +635,14 @@ final class Places {
                 });
           } catch (Exception e) {
             android.util.Log.w("Places", "load", e);
-            a.runOnUiThread(
-                () -> {
-                  if (!a.isDestroyed()) a.toast(R.string.pack_error);
-                });
+            if (a.data.updating()) {
+              a.view.postDelayed(this::refresh, 800);
+            } else {
+              a.runOnUiThread(
+                  () -> {
+                    if (!a.isDestroyed()) a.toast(R.string.pack_error);
+                  });
+            }
           }
         });
   }

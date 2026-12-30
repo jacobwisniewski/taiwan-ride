@@ -14,7 +14,7 @@ final class DataStore {
 
     void onReady();
 
-    void onUpdated(boolean routingChanged);
+    void onUpdated(boolean routingChanged, boolean schemaChanged);
 
     void onUpToDate();
 
@@ -52,6 +52,7 @@ final class DataStore {
   final ExecutorService io = Executors.newSingleThreadExecutor();
   Listener listener;
   boolean ready, closed, busy;
+  volatile boolean updating;
   long version;
   JSONObject files = new JSONObject();
   final Object lock = new Object();
@@ -70,6 +71,10 @@ final class DataStore {
   void retry() {
     if (closed) return;
     io.execute(this::init);
+  }
+
+  boolean updating() {
+    return updating;
   }
 
   void close() {
@@ -182,11 +187,14 @@ final class DataStore {
         return;
       }
       announced = true;
+      updating = true;
       boolean routingChanged = false;
       for (int i = 0; i < 4; i++) {
         String key = KEYS[i];
         if (!sameRemote(files.optJSONObject(key), info(manifest, key))) routingChanged = true;
       }
+      boolean schemaChanged =
+          !sameRemote(files.optJSONObject("categories"), info(manifest, "categories"));
       boolean patched = false;
       try {
         JSONObject patch = manifest.optJSONObject("patch");
@@ -205,13 +213,16 @@ final class DataStore {
       JSONObject state = new JSONObject().put("version", remote).put("files", files);
       writeState(state);
       boolean reload = routingChanged;
+      boolean schema = schemaChanged;
       post(
           () -> {
-            if (listener != null) listener.onUpdated(reload);
+            if (listener != null) listener.onUpdated(reload, schema);
           });
     } catch (Exception e) {
       android.util.Log.w("DataStore", "update", e);
       if (manual || announced) post(() -> { if (listener != null) listener.onError(a.getString(R.string.data_update_error), false); });
+    } finally {
+      updating = false;
     }
   }
 
