@@ -219,7 +219,11 @@ elif '--private' not in sys.argv:
             rows.append([x,y,2,p['name'],'Taiwan Tourism Administration',p.get('address') or '',''])
     for x,y,p in records('osm/osm-taiwan-hot-springs'):
         if p.get('category') == 'hot_spring':
-            rows.append([x,y,9,p.get('name') or '','© OpenStreetMap contributors','',''])
+            tags = p.get('tags') or {}
+            name = p.get('name') or ''
+            bath = bool(re.search(r'公共浴室|浴室|湯屋|飯店|山莊|會館|浴池|泡湯|溫泉館|酒店|旅館|大飯店|渡假|度假', name))
+            baths = tags.get('amenity') == 'public_bath' or tags.get('leisure') == 'hot_spring' or bath
+            rows.append([x,y,9 if baths else 10,name,'© OpenStreetMap contributors','',''])
     waypoint_file=pathlib.Path('data/waypoints.jsonl')
     waypoints=[json.loads(line) for line in open(waypoint_file) if line.strip()] if waypoint_file.exists() else []
     rows=dedupe(rows,waypoints)

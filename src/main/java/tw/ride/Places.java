@@ -24,17 +24,31 @@ import org.maplibre.geojson.Feature;
 import org.maplibre.geojson.Point;
 
 final class Places {
+  static final class Group {
+    final String id, name, icon;
+    final int color;
+
+    Group(String id, String name, int color, String icon) {
+      this.id = id;
+      this.name = name;
+      this.color = color;
+      this.icon = icon;
+    }
+  }
+
   static final class Category {
     final String id, name, icon;
     final int color;
     final boolean byDefault;
+    final Group group;
 
-    Category(String id, String name, int color, String icon, boolean byDefault) {
+    Category(String id, String name, int color, String icon, boolean byDefault, Group group) {
       this.id = id;
       this.name = name;
       this.color = color;
       this.icon = icon;
       this.byDefault = byDefault;
+      this.group = group;
     }
   }
 
@@ -42,6 +56,7 @@ final class Places {
   final SharedPreferences prefs;
   final List<Category> categories = new ArrayList<>();
   final Map<String, Integer> categoryIds = new HashMap<>();
+  final Map<String, Group> groups = new LinkedHashMap<>();
   int mask;
   boolean photos;
   GeoJsonSource source;
@@ -61,13 +76,31 @@ final class Places {
         String id = def.getString("id");
         String name = zh ? def.optString("name_zh", "") : def.getString("name");
         if (name.isEmpty()) name = def.getString("name");
+        Group group = null;
+        if (def.has("group")) {
+          JSONObject g = def.getJSONObject("group");
+          String gid = g.getString("id");
+          group = groups.get(gid);
+          if (group == null) {
+            String gname = zh ? g.optString("name_zh", "") : g.getString("name");
+            if (gname.isEmpty()) gname = g.getString("name");
+            group =
+                new Group(
+                    gid,
+                    gname,
+                    Color.parseColor(g.getString("color")),
+                    g.getString("icon"));
+            groups.put(gid, group);
+          }
+        }
         Category category =
             new Category(
                 id,
                 name,
                 Color.parseColor(def.getString("color")),
                 def.getString("icon"),
-                def.optBoolean("default", false));
+                def.optBoolean("default", false),
+                group);
         categoryIds.put(id, categories.size());
         categories.add(category);
       }
@@ -717,11 +750,12 @@ final class Places {
     return v;
   }
 
-  View filterRow(int kind, String label, Switch sw) {
+  View filterRow(int kind, String label, Switch sw, boolean child) {
     LinearLayout row = a.row();
     row.setBackground(
         new android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(0x14006953), null, null));
+    if (child) row.addView(new View(a), a.dp(22), a.dp(1));
     if (kind >= 0) {
       ImageView icon = new ImageView(a);
       icon.setImageDrawable(
@@ -738,6 +772,32 @@ final class Places {
     sw.setContentDescription(label);
     row.addView(sw, -2, -2);
     row.setOnClickListener(v -> sw.toggle());
+    return row;
+  }
+
+  LinearLayout groupHeader(Group group, Switch master, ImageView chevron) {
+    LinearLayout row = a.row();
+    row.setBackground(
+        new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x14006953), null, null));
+    chevron.setImageResource(R.drawable.ic_chevron_right);
+    row.addView(chevron, a.dp(22), a.dp(22));
+    ImageView icon = new ImageView(a);
+    icon.setImageDrawable(
+        new android.graphics.drawable.BitmapDrawable(
+            a.getResources(),
+            icon(
+                new Category(group.id, group.name, group.color, group.icon, false, null),
+                null,
+                null)));
+    row.addView(icon, a.dp(28), a.dp(26));
+    TextView name = a.text(group.name, 15, a.ink);
+    name.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+    name.setPadding(a.dp(10), 0, 0, 0);
+    row.addView(name, new LinearLayout.LayoutParams(0, -1, 1));
+    master.setPadding(0, 0, 0, 0);
+    master.setContentDescription(group.name);
+    row.addView(master, -2, -2);
     return row;
   }
 
@@ -782,21 +842,93 @@ final class Places {
 
     LinearLayout list = new LinearLayout(a);
     list.setOrientation(LinearLayout.VERTICAL);
-    for (int i = 0; i < checks.length; i++) {
-      Switch sw = new Switch(a);
-      sw.setChecked((mask & (1 << i)) != 0);
-      checks[i] = sw;
-      list.addView(filterRow(i, categories.get(i).name, sw), -1, a.dp(46));
+    int maxList =
+        Math.max(a.dp(46 * 4), a.getResources().getDisplayMetrics().heightPixels - a.dp(196));
+    final ScrollView[] scrollRef = new ScrollView[1];
+    final int[] listHeight = {0};
+    Set<String> renderedGroups = new HashSet<>();
+    for (int i = 0; i < categories.size(); i++) {
+      Category category = categories.get(i);
+      if (category.group == null) {
+        Switch sw = new Switch(a);
+        sw.setChecked((mask & (1 << i)) != 0);
+        checks[i] = sw;
+        list.addView(filterRow(i, category.name, sw, false), -1, a.dp(46));
+        listHeight[0] += a.dp(46);
+        continue;
+      }
+      Group group = category.group;
+      if (!renderedGroups.add(group.id)) continue;
+      List<Integer> kids = new ArrayList<>();
+      for (int j = i; j < categories.size(); j++)
+        if (categories.get(j).group == group) kids.add(j);
+      final Switch[] childSwitches = new Switch[kids.size()];
+      final boolean[] syncing = {false};
+      Switch master = new Switch(a);
+      LinearLayout children = new LinearLayout(a);
+      children.setOrientation(LinearLayout.VERTICAL);
+      boolean all = true;
+      for (int k = 0; k < kids.size(); k++) {
+        int index = kids.get(k);
+        Switch sw = new Switch(a);
+        sw.setChecked((mask & (1 << index)) != 0);
+        checks[index] = sw;
+        childSwitches[k] = sw;
+        sw.setOnCheckedChangeListener(
+            (b, c) -> {
+              if (syncing[0]) return;
+              boolean every = true;
+              for (Switch child : childSwitches) if (!child.isChecked()) every = false;
+              syncing[0] = true;
+              master.setChecked(every);
+              syncing[0] = false;
+            });
+        if (!sw.isChecked()) all = false;
+        children.addView(filterRow(index, categories.get(index).name, sw, true), -1, a.dp(46));
+      }
+      syncing[0] = true;
+      master.setChecked(all);
+      syncing[0] = false;
+      master.setOnCheckedChangeListener(
+          (b, c) -> {
+            if (syncing[0]) return;
+            syncing[0] = true;
+            for (Switch child : childSwitches) child.setChecked(c);
+            syncing[0] = false;
+            master.setChecked(c);
+          });
+      ImageView chevron = new ImageView(a);
+      LinearLayout header = groupHeader(group, master, chevron);
+      children.setVisibility(View.GONE);
+      int childHeight = a.dp(46) * kids.size();
+      header.setOnClickListener(
+          v -> {
+            boolean show = children.getVisibility() != View.VISIBLE;
+            children.setVisibility(show ? View.VISIBLE : View.GONE);
+            chevron.animate().rotation(show ? 90 : 0).setDuration(150).start();
+            listHeight[0] += show ? childHeight : -childHeight;
+            ScrollView scroll = scrollRef[0];
+            if (scroll != null)
+              scroll.post(
+                  () -> {
+                    ViewGroup.LayoutParams params = scroll.getLayoutParams();
+                    params.height = Math.min(maxList, listHeight[0]);
+                    scroll.setLayoutParams(params);
+                  });
+          });
+      list.addView(header, -1, a.dp(46));
+      list.addView(children, -1, -2);
+      listHeight[0] += a.dp(46);
     }
     Switch pic = new Switch(a);
     pic.setChecked(photos);
-    list.addView(filterRow(-1, a.getString(R.string.photo_pins), pic), -1, a.dp(46));
+    list.addView(filterRow(-1, a.getString(R.string.photo_pins), pic, false), -1, a.dp(46));
+    listHeight[0] += a.dp(46);
 
     ScrollView scroll = new ScrollView(a);
     scroll.addView(list);
-    int maxList = Math.max(a.dp(46 * 4), a.getResources().getDisplayMetrics().heightPixels
-        - a.dp(196));
-    panel.addView(scroll, -1, Math.min(a.dp(46 * (checks.length + 1)), maxList));
+    scrollRef[0] = scroll;
+    panel.addView(scroll, -1, Math.min(maxList, listHeight[0]));
 
     LinearLayout footer = a.row();
     footer.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);

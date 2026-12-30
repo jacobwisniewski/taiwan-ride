@@ -53,7 +53,14 @@
     "name_zh": "廁所",
     "color": "#526573",
     "default": false,
-    "icon": "M4 6L6 18L9 11L12 18L14 6M21 7Q16 4 16 12Q16 20 21 17"
+    "icon": "M4 6L6 18L9 11L12 18L14 6M21 7Q16 4 16 12Q16 20 21 17",
+    "group": {
+      "id": "bathrooms",
+      "name": "Bathrooms",
+      "name_zh": "衛浴",
+      "color": "#526573",
+      "icon": "M4 6L6 18L9 11L12 18L14 6M21 7Q16 4 16 12Q16 20 21 17"
+    }
   },
   {
     "id": "showers",
@@ -61,7 +68,14 @@
     "name_zh": "淋浴",
     "color": "#1e8a8a",
     "default": false,
-    "icon": "M4 7H11A7 7 0 0 1 18 14 M14.5 17V19.5 M11 17V21 M7.5 17V19.5"
+    "icon": "M4 7H11A7 7 0 0 1 18 14 M14.5 17V19.5 M11 17V21 M7.5 17V19.5",
+    "group": {
+      "id": "bathrooms",
+      "name": "Bathrooms",
+      "name_zh": "衛浴",
+      "color": "#526573",
+      "icon": "M4 6L6 18L9 11L12 18L14 6M21 7Q16 4 16 12Q16 20 21 17"
+    }
   },
   {
     "id": "shelters",
@@ -72,11 +86,33 @@
     "icon": "M3 11L12 4L21 11M6 10V20M18 10V20M4 20H20"
   },
   {
-    "id": "hot_springs",
-    "name": "Hot springs",
-    "name_zh": "溫泉",
+    "id": "hot_spring_baths",
+    "name": "Onsen & bathhouses",
+    "name_zh": "溫泉浴場",
     "color": "#b03e5a",
     "default": false,
-    "icon": "M5 17H19 M6 17Q7 20 10 20H14Q17 20 18 17 M8 13C6 11 10 9 8 6 M12 13C10 11 14 9 12 6 M16 13C14 11 18 9 16 6"
+    "icon": "M5 17H19 M6 17Q7 20 10 20H14Q17 20 18 17 M8 13C6 11 10 9 8 6 M12 13C10 11 14 9 12 6 M16 13C14 11 18 9 16 6",
+    "group": {
+      "id": "hot_springs",
+      "name": "Hot springs",
+      "name_zh": "溫泉",
+      "color": "#b03e5a",
+      "icon": "M5 17H19 M6 17Q7 20 10 20H14Q17 20 18 17 M8 13C6 11 10 9 8 6 M12 13C10 11 14 9 12 6 M16 13C14 11 18 9 16 6"
+    }
+  },
+  {
+    "id": "natural_hot_springs",
+    "name": "Natural hot springs",
+    "name_zh": "野溪溫泉",
+    "color": "#9a4f9e",
+    "default": false,
+    "icon": "M3 20L9 12L13 16L17 9L22 20Z M7 8C5 6 9 5 7 3 M12 7C10 5 14 4 12 2",
+    "group": {
+      "id": "hot_springs",
+      "name": "Hot springs",
+      "name_zh": "溫泉",
+      "color": "#b03e5a",
+      "icon": "M5 17H19 M6 17Q7 20 10 20H14Q17 20 18 17 M8 13C6 11 10 9 8 6 M12 13C10 11 14 9 12 6 M16 13C14 11 18 9 16 6"
+    }
   }
 ]

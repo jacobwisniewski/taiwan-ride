@@ -25,9 +25,12 @@ public class PlacesTest {
                 java.nio.file.Files.readAllBytes(
                     java.nio.file.Paths.get("data/place-categories.json")),
                 "UTF-8"));
-    assertEquals(10, defs.length());
+    assertEquals(11, defs.length());
     assertEquals("sights", defs.getJSONObject(0).getString("id"));
-    assertEquals("hot_springs", defs.getJSONObject(9).getString("id"));
+    assertEquals("hot_spring_baths", defs.getJSONObject(9).getString("id"));
+    assertEquals("natural_hot_springs", defs.getJSONObject(10).getString("id"));
+    assertEquals("bathrooms", defs.getJSONObject(6).getJSONObject("group").getString("id"));
+    assertEquals("hot_springs", defs.getJSONObject(9).getJSONObject("group").getString("id"));
     int[] counts = new int[defs.length()];
     int total = 0, merged = 0;
     try (BufferedReader reader =
@@ -57,7 +60,8 @@ public class PlacesTest {
     assertEquals(22561, total);
     assertEquals(2291, counts[2]);
     assertEquals(155, merged);
-    assertEquals(117, counts[9]);
+    assertEquals(33, counts[9]);
+    assertEquals(84, counts[10]);
   }
 
   @Test
